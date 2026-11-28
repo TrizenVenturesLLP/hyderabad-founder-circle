@@ -32,11 +32,13 @@ import {
   meetupMapsUrl,
   meetupVenueLine,
   meetupDateLabel,
+  meetupStatusLabel,
   isMeetupDateConfirmed,
   meetupSeatsLabel,
   meetupCoverImage,
   meetupCoverObjectClass,
   type EventSpeaker,
+  type Meetup,
 } from "@/lib/events";
 import { getEventPageContent, type EventPartner } from "@/lib/event-page-content";
 import { eventFeeInr } from "@/lib/api";
@@ -603,8 +605,170 @@ function EventStatusBadge({ completed, open }: { completed: boolean; open: boole
   );
 }
 
+function getExternalUrl(value?: string) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string | null }) {
+  const open = isRsvpOpen(meetup);
+  const completed = isMeetupCompleted(meetup);
+  const mapsUrl = meetupMapsUrl(meetup);
+  const venueLine = [meetup.venue, meetup.area, meetup.city].filter(Boolean).join(", ");
+  const amountInr = meetup.payment?.amountInr;
+  const currency = meetup.payment?.currency?.trim().toUpperCase() || "INR";
+  const hasPrice = typeof amountInr === "number" && Number.isFinite(amountInr);
+  const priceLabel = hasPrice
+    ? currency === "INR"
+      ? `₹${amountInr}`
+      : `${currency} ${amountInr}`
+    : null;
+  const dateLabel =
+    meetup.dateLabel ||
+    (meetup.dateISO
+      ? new Date(`${meetup.dateISO}T12:00:00`).toLocaleDateString("en-IN", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : meetupDateLabel(meetup));
+
+  return (
+    <article className="min-h-[calc(100vh-4rem)] bg-[var(--color-background)] py-8 md:py-12">
+      <div className="page-container grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
+        <main className="min-w-0">
+          {meetup.coverImage ? (
+            <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-card)]">
+              <img
+                src={meetupCoverImage(meetup)}
+                alt={`${meetup.title} event poster`}
+                width={1920}
+                height={1080}
+                fetchPriority="high"
+                decoding="async"
+                className="max-h-[34rem] w-full object-contain"
+              />
+            </div>
+          ) : null}
+
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {[dateLabel, meetup.area, meetupStatusLabel(meetup)].filter(Boolean).map((label) => (
+              <span
+                key={label}
+                className="rounded-full bg-[var(--color-background-alt)] px-3 py-1 text-[12px] font-medium text-[var(--color-text-secondary)]"
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+
+          <h1 className="mt-4 font-display text-[clamp(2rem,4vw,2.75rem)] font-semibold tracking-tight text-foreground">
+            {meetup.title}
+          </h1>
+
+          <dl
+            className={cn(
+              "mt-5 grid gap-3 sm:grid-cols-2",
+              hasPrice ? "lg:grid-cols-4" : "lg:grid-cols-3",
+            )}
+          >
+            {[
+              { label: "Date", value: dateLabel, icon: Calendar },
+              { label: "Time", value: meetup.time, icon: Clock },
+              { label: "Venue", value: venueLine, icon: MapPin },
+              ...(hasPrice ? [{ label: "Price", value: priceLabel, icon: Ticket }] : []),
+            ]
+              .filter((item) => item.value)
+              .map(({ label, value, icon: Icon }) => (
+                <div
+                  key={label}
+                  className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--color-border)] bg-white p-3.5 shadow-[var(--shadow-card)]"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary-soft)] text-[var(--brand-accent)]">
+                    <Icon className="size-4" strokeWidth={1.8} aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-[10px] font-medium tracking-[0.08em] text-[var(--color-text-muted)] uppercase">
+                      {label}
+                    </dt>
+                    <dd className="mt-0.5 text-[13px] font-medium leading-snug text-foreground">
+                      {value}
+                    </dd>
+                  </div>
+                </div>
+              ))}
+          </dl>
+
+          {meetup.blurb.trim() ? (
+            <section className="mt-8 border-t border-[var(--color-border)] pt-7">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-foreground">
+                About this event
+              </h2>
+              <p className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
+                {meetup.blurb}
+              </p>
+            </section>
+          ) : null}
+        </main>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]">
+            <EventStatusBadge completed={completed} open={open} />
+            <h2 className="mt-3 font-display text-lg font-semibold tracking-tight text-foreground">
+              {completed ? "Event completed" : meetup.title}
+            </h2>
+            {completed ? (
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
+                This event has already taken place. Booking is no longer available.
+              </p>
+            ) : null}
+            {!completed ? (
+              ticketUrl ? (
+                <a
+                  href={ticketUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary mt-5 w-full justify-center gap-1.5"
+                >
+                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  Get tickets
+                </a>
+              ) : (
+                <RsvpButton
+                  event={meetup}
+                  className="btn-primary mt-5 w-full justify-center gap-1.5"
+                >
+                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  {open ? "Register Now" : "Coming soon"}
+                </RsvpButton>
+              )
+            ) : null}
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
+            >
+              Get Directions
+              <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+            </a>
+          </div>
+        </aside>
+      </div>
+    </article>
+  );
+}
+
 function EventDetail() {
   const { meetup } = Route.useLoaderData();
+  const isJam = meetup.category === "jam";
+  const ticketUrl = getExternalUrl(meetup.ticketLink);
   const pageContent = getEventPageContent(meetup);
   const mapsUrl = meetupMapsUrl(meetup);
   const mapsEmbed = meetupMapsEmbedUrl(meetup);
@@ -634,6 +798,8 @@ function EventDetail() {
     ...tier,
     layout: "stack" as const,
   }));
+
+  if (isJam) return <JamEventPage meetup={meetup} ticketUrl={ticketUrl} />;
 
   return (
     <article className="bg-[var(--color-background)] pb-[4.75rem] lg:pb-0">
@@ -1545,7 +1711,6 @@ function EventDetail() {
           </section>
         </>
       )}
-
       {!completed ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-3 py-3 backdrop-blur-sm lg:hidden">
           <div className="mx-auto flex max-w-lg items-center gap-3">

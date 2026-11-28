@@ -99,19 +99,19 @@ export async function uploadPaymentProof(file: File) {
 
 export type RsvpPayload = {
   name: string;
-  email: string;
+  email?: string;
   phone: string;
   countryCode: string;
-  linkedin: string;
-  role: string;
-  company: string;
-  startupStage: string;
-  gtmChallenges: string[];
-  leaveWith: string[];
-  industry: string;
-  lookingFor: string[];
-  offerCommunity: string[];
-  wantToMeet: string[];
+  linkedin?: string;
+  role?: string;
+  company?: string;
+  startupStage?: string;
+  gtmChallenges?: string[];
+  leaveWith?: string[];
+  industry?: string;
+  lookingFor?: string[];
+  offerCommunity?: string[];
+  wantToMeet?: string[];
   canHelpWith?: string;
   biggestChallenge?: string;
   joinWhatsapp?: boolean;
@@ -126,7 +126,15 @@ export type RsvpPayload = {
   }>;
   event: Pick<
     Meetup,
-    "slug" | "title" | "dateISO" | "dateLabel" | "time" | "venue" | "city" | "format"
+    | "slug"
+    | "category"
+    | "title"
+    | "dateISO"
+    | "dateLabel"
+    | "time"
+    | "venue"
+    | "city"
+    | "format"
   > & {
     mapsUrl?: string;
   };

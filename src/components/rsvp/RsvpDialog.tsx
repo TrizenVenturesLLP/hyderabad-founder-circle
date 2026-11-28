@@ -324,6 +324,7 @@ export function RsvpDialog() {
     paymentConfig?.formMode === "minimal" ||
     event.slug === "band-explorers-vybe" ||
     tickets.length > 0;
+  const isJamRsvp = event.category === "jam";
   const selectedTicket =
     tickets.find((ticket) => ticket.id === ticketId) || tickets[0] || null;
   const feeInr =
@@ -371,12 +372,12 @@ export function RsvpDialog() {
     if (typeof step === "number") {
       if (step === 2) fireFunnel("rsvp_details");
       if (step === 3) {
-        if (isMinimalRsvp) fireFunnel("rsvp_details");
+        if (isMinimalRsvp || isJamRsvp) fireFunnel("rsvp_details");
         fireFunnel("rsvp_payment");
       }
     }
     if (step === "success") fireFunnel("rsvp_success");
-  }, [open, event?.slug, step, isMinimalRsvp]);
+  }, [open, event?.slug, step, isMinimalRsvp, isJamRsvp]);
 
   useEffect(() => {
     if (!open || !event?.slug) return;
@@ -552,6 +553,16 @@ export function RsvpDialog() {
   }
 
   function buildRsvpPayload(): RsvpPayload {
+    if (isJamRsvp) {
+      return {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+        countryCode: "+91",
+        event: eventPayload(event),
+      };
+    }
+
     if (isMinimalRsvp) {
       const guests =
         (selectedTicket?.memberCount || 1) > 1
@@ -701,6 +712,16 @@ export function RsvpDialog() {
       next.phone = "Please enter a valid 10-digit mobile number.";
     }
 
+    if (isJamRsvp) {
+      if (
+        form.email.trim() &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+      ) {
+        next.email = "Please enter a valid email.";
+      }
+      return next;
+    }
+
     if (isMinimalRsvp) {
       if (!form.email.trim()) next.email = "Please enter your email.";
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
@@ -820,7 +841,9 @@ export function RsvpDialog() {
     setErrors(next);
     const key = firstErrorKey(
       next,
-      isMinimalRsvp
+      isJamRsvp
+        ? (["name", "phone", "email"] as const)
+        : isMinimalRsvp
         ? ([
             "name",
             "email",
@@ -837,7 +860,7 @@ export function RsvpDialog() {
       return;
     }
     setErrors({});
-    moveToStep(isMinimalRsvp ? 3 : 2);
+    moveToStep(isMinimalRsvp || isJamRsvp ? 3 : 2);
   }
 
   function goToPayment() {
@@ -1086,7 +1109,7 @@ export function RsvpDialog() {
                   {event.title}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  {isMinimalRsvp
+                  {isMinimalRsvp || isJamRsvp
                     ? `Reserve your spot · ${event.city}`
                     : `Reserve your seat · ${event.city}`}
                 </p>
@@ -1106,7 +1129,7 @@ export function RsvpDialog() {
                 ) : null}
                 <Stepper
                   step={typeof step === "number" ? step : panelStep}
-                  minimal={isMinimalRsvp}
+                  minimal={isMinimalRsvp || isJamRsvp}
                 />
               </header>
 
@@ -1137,10 +1160,14 @@ export function RsvpDialog() {
                     <section className="space-y-5">
                       <div>
                         <h3 className="text-base font-medium text-foreground">
-                          {isMinimalRsvp ? "Register for the evening" : "Your details"}
+                          {isMinimalRsvp
+                            ? "Register for the evening"
+                            : "Your details"}
                         </h3>
                         <p className="mt-1 text-sm text-muted-foreground">
-                          {isMinimalRsvp
+                          {isJamRsvp
+                            ? "Enter your name and mobile number. Email is optional."
+                            : isMinimalRsvp
                             ? "Enter your details, choose 1 or 2 members, then complete payment."
                             : "Tell us a bit about yourself to continue."}
                         </p>
@@ -1166,8 +1193,8 @@ export function RsvpDialog() {
 
                       <Field
                         fieldKey="email"
-                        label="Email"
-                        required
+                        label={isJamRsvp ? "Email (optional)" : "Email"}
+                        required={!isJamRsvp}
                         error={errors.email}
                         count={form.email.length}
                         max={FIELD_LIMITS.email}
@@ -1220,7 +1247,7 @@ export function RsvpDialog() {
                         </div>
                       </Field>
 
-                      {isMinimalRsvp ? (
+                      {isMinimalRsvp && !isJamRsvp ? (
                         <>
                         <Field
                           fieldKey="company"
@@ -1351,7 +1378,7 @@ export function RsvpDialog() {
                           </div>
                         ) : null}
                         </>
-                      ) : (
+                      ) : isJamRsvp ? null : (
                         <>
                       <Field
                         fieldKey="linkedin"
@@ -2028,7 +2055,9 @@ export function RsvpDialog() {
                         type="button"
                         onClick={() =>
                           moveToStep(
-                            step === 3 ? (isMinimalRsvp ? 1 : 2) : 1,
+                            step === 3
+                              ? (isMinimalRsvp || isJamRsvp ? 1 : 2)
+                              : 1,
                           )
                         }
                         className={cn(btnSecondaryClass, "shrink-0 px-3 sm:px-5")}
@@ -2049,7 +2078,9 @@ export function RsvpDialog() {
                         onClick={goNext}
                         className={cn(btnPrimaryClass, "min-w-0 flex-1 px-3 sm:flex-none sm:px-6")}
                       >
-                        {isMinimalRsvp ? "Continue to payment" : "Next step"}
+                        {isMinimalRsvp || isJamRsvp
+                          ? "Continue to payment"
+                          : "Next step"}
                         <ArrowRight
                           className="size-3.5 shrink-0"
                           strokeWidth={1.75}
@@ -2851,6 +2882,7 @@ function Field({
 function eventPayload(event: Meetup) {
   return {
     slug: event.slug,
+    category: event.category || "general",
     title: event.title,
     dateISO: event.dateISO,
     dateLabel: event.dateLabel,

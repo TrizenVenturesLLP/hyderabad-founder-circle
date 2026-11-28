@@ -15,6 +15,7 @@ import {
   deleteAdminEvent,
   fetchAdminEvents,
   fetchAdminOrganizations,
+  uploadAdminEventCover,
   uploadAdminPaymentQr,
   updateAdminEvent,
   type AdminEvent,
@@ -25,7 +26,7 @@ import {
   type AdminSpeaker,
   type AdminSessionUser,
 } from "@/lib/admin-api";
-import { invalidateMeetupsCache } from "@/lib/events";
+import { eventCoverImageUrl, invalidateMeetupsCache } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import { AdminPageHeader } from "@/components/admin/AdminPageChrome";
 import { AppSelect } from "@/components/AppSelect";
@@ -96,6 +97,9 @@ const emptyGuest = (): AdminGuestFounder => ({
 });
 
 const emptyForm = (): AdminEvent => ({
+  category: "general",
+  ticketLink: "",
+  coverImage: "",
   slug: "",
   title: "",
   dateISO: "",
@@ -185,6 +189,9 @@ function AdminEventsPage() {
     setForm({
       ...emptyForm(),
       ...item,
+      category: item.category || "general",
+      ticketLink: item.ticketLink || "",
+      coverImage: item.coverImage || "",
       organizationId: item.organizationId || item.organization?.id || "",
       payment: {
         enabled: item.payment?.enabled !== false,
@@ -539,18 +546,28 @@ function EventEditorModal({
   const [qrUploadingIndex, setQrUploadingIndex] = useState<number | null>(null);
   const [tab, setTab] = useState<EditorTab>("details");
   const [localError, setLocalError] = useState("");
+  const [coverUploading, setCoverUploading] = useState(false);
 
+  const isJam = form.category === "jam";
   const tabs: { id: EditorTab; label: string; hint?: string }[] = [
     { id: "details", label: "Details" },
     { id: "venue", label: "Venue" },
     { id: "payment", label: "Payment" },
-    {
-      id: "speakers",
-      label: "Speakers",
-      hint: String(form.speakers?.length || 0),
-    },
-    { id: "hosts", label: "Hosts", hint: String(form.hosts?.length || 0) },
-    { id: "guest", label: "Guest" },
+    ...(isJam
+      ? []
+      : [
+          {
+            id: "speakers" as EditorTab,
+            label: "Speakers",
+            hint: String(form.speakers?.length || 0),
+          },
+          {
+            id: "hosts" as EditorTab,
+            label: "Hosts",
+            hint: String(form.hosts?.length || 0),
+          },
+          { id: "guest" as EditorTab, label: "Guest" },
+        ]),
   ];
 
   function updatePaymentField<K extends keyof NonNullable<AdminEvent["payment"]>>(
@@ -599,9 +616,45 @@ function EventEditorModal({
     }
   }
 
+  async function uploadCoverImage(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Upload a JPG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Image must be smaller than 3 MB.");
+      return;
+    }
+    setCoverUploading(true);
+    try {
+      const { key } = await uploadAdminEventCover(file);
+      updateField("coverImage", key);
+      toast.success("Event image uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Image upload failed");
+    } finally {
+      setCoverUploading(false);
+    }
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setLocalError("");
+    if (isJam) {
+      if (!form.title.trim() || !form.dateISO.trim() || !form.time.trim()) {
+        setTab("details");
+        setLocalError("Fill in title, date, and time.");
+        return;
+      }
+      if (!form.venue.trim() || !form.city.trim()) {
+        setTab("venue");
+        setLocalError("Venue name and city are required.");
+        return;
+      }
+      onSubmit(e);
+      return;
+    }
     if (
       !form.title.trim() ||
       !form.slug.trim() ||
@@ -693,6 +746,29 @@ function EventEditorModal({
                     />
                   </Field>
                 ) : null}
+                <Field label="Category">
+                  <AppSelect
+                    value={form.category || "general"}
+                    onValueChange={(value) => {
+                      const category = value as "general" | "jam";
+                      updateField("category", category);
+                      if (category === "jam") {
+                        updateField("format", "Offline");
+                        updateField("payment", {
+                          enabled: false,
+                          amountInr: form.payment?.amountInr ?? 99,
+                          currency: form.payment?.currency || "INR",
+                          methods: form.payment?.methods || [],
+                        });
+                      }
+                    }}
+                    options={[
+                      { value: "general", label: "General" },
+                      { value: "jam", label: "Jam" },
+                    ]}
+                    className={editorSelectClass}
+                  />
+                </Field>
                 <Field label="Title">
                   <input
                     value={form.title}
@@ -710,15 +786,59 @@ function EventEditorModal({
                     placeholder="Brief summary shown on the event page"
                   />
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="URL slug">
+                <Field label="Event image (optional)">
+                  {form.coverImage ? (
+                    <div className="mb-2 flex items-center gap-3">
+                      <img
+                        src={eventCoverImageUrl(form.coverImage)}
+                        alt="Event cover preview"
+                        className="size-16 rounded-lg object-cover"
+                      />
+                      <button
+                        type="button"
+                        className="text-sm font-medium text-red-600"
+                        onClick={() => updateField("coverImage", "")}
+                      >
+                        Remove image
+                      </button>
+                    </div>
+                  ) : null}
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[var(--color-border)] px-3 py-2.5 text-sm hover:border-[var(--brand-accent)]">
+                    {coverUploading ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <ImagePlus className="size-4" />
+                    )}
+                    <span>
+                      {coverUploading
+                        ? "Uploading image…"
+                        : form.coverImage
+                          ? "Replace image"
+                          : "Upload image"}
+                    </span>
                     <input
-                      value={form.slug}
-                      onChange={(e) => updateField("slug", e.target.value)}
-                      className="field"
-                      placeholder="event-name-in-url"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={coverUploading}
+                      onChange={(e) => void uploadCoverImage(e.target.files?.[0])}
                     />
-                  </Field>
+                  </label>
+                  <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                    JPG, PNG, or WebP; up to 3 MB.
+                  </p>
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {!isJam ? (
+                    <Field label="URL slug">
+                      <input
+                        value={form.slug}
+                        onChange={(e) => updateField("slug", e.target.value)}
+                        className="field"
+                        placeholder="event-name-in-url"
+                      />
+                    </Field>
+                  ) : null}
                   <Field label="Date">
                     <input
                       type="date"
@@ -727,33 +847,37 @@ function EventEditorModal({
                       className="field"
                     />
                   </Field>
-                  <Field label="Date label (display)">
-                    <input
-                      value={form.dateLabel}
-                      onChange={(e) => updateField("dateLabel", e.target.value)}
-                      className="field"
-                      placeholder="How the date appears publicly"
-                    />
-                  </Field>
-                  <label className="flex items-start gap-3 sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 shrink-0 rounded-none border-[var(--color-border)] accent-[var(--brand-accent)]"
-                      checked={form.dateConfirmed === true}
-                      onChange={(e) =>
-                        updateField("dateConfirmed", e.target.checked)
-                      }
-                    />
-                    <span>
-                      <span className="block text-[13px] font-medium text-foreground">
-                        Date confirmed
-                      </span>
-                      <span className="mt-0.5 block text-[12px] leading-relaxed text-[var(--color-text-muted)]">
-                        Until this is checked, the public site shows “TO BE
-                        CONFIRMED” with “Date to be confirmed” underneath.
-                      </span>
-                    </span>
-                  </label>
+                  {!isJam ? (
+                    <>
+                      <Field label="Date label (display)">
+                        <input
+                          value={form.dateLabel}
+                          onChange={(e) => updateField("dateLabel", e.target.value)}
+                          className="field"
+                          placeholder="How the date appears publicly"
+                        />
+                      </Field>
+                      <label className="flex items-start gap-3 sm:col-span-2">
+                        <input
+                          type="checkbox"
+                          className="mt-1 size-4 shrink-0 rounded-none border-[var(--color-border)] accent-[var(--brand-accent)]"
+                          checked={form.dateConfirmed === true}
+                          onChange={(e) =>
+                            updateField("dateConfirmed", e.target.checked)
+                          }
+                        />
+                        <span>
+                          <span className="block text-[13px] font-medium text-foreground">
+                            Date confirmed
+                          </span>
+                          <span className="mt-0.5 block text-[12px] leading-relaxed text-[var(--color-text-muted)]">
+                            Until this is checked, the public site shows “TO BE
+                            CONFIRMED” with “Date to be confirmed” underneath.
+                          </span>
+                        </span>
+                      </label>
+                    </>
+                  ) : null}
                   <Field label="Time">
                     <input
                       value={form.time}
@@ -762,6 +886,16 @@ function EventEditorModal({
                       placeholder="e.g. 11:00 AM – 1:00 PM"
                     />
                   </Field>
+                  {isJam ? (
+                    <Field label="Ticket link (optional)">
+                      <input
+                        value={form.ticketLink || ""}
+                        onChange={(e) => updateField("ticketLink", e.target.value)}
+                        className="field"
+                        placeholder="https://..."
+                      />
+                    </Field>
+                  ) : null}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -779,40 +913,44 @@ function EventEditorModal({
                       className={editorSelectClass}
                     />
                   </Field>
-                  <Field label="Format">
-                    <AppSelect
-                      value={form.format}
-                      onValueChange={(value) =>
-                        updateField("format", value as AdminEvent["format"])
-                      }
-                      options={[
-                        { value: "Offline", label: "Offline" },
-                        { value: "Online", label: "Online" },
-                        { value: "Hybrid", label: "Hybrid" },
-                      ]}
-                      className={editorSelectClass}
-                    />
-                  </Field>
-                  <Field label="Seats">
-                    <input
-                      type="number"
-                      value={form.seats ?? 40}
-                      onChange={(e) =>
-                        updateField("seats", Number(e.target.value))
-                      }
-                      className="field"
-                    />
-                  </Field>
-                  <Field label="Sort">
-                    <input
-                      type="number"
-                      value={form.sortOrder ?? 0}
-                      onChange={(e) =>
-                        updateField("sortOrder", Number(e.target.value))
-                      }
-                      className="field"
-                    />
-                  </Field>
+                  {!isJam ? (
+                    <>
+                      <Field label="Format">
+                        <AppSelect
+                          value={form.format}
+                          onValueChange={(value) =>
+                            updateField("format", value as AdminEvent["format"])
+                          }
+                          options={[
+                            { value: "Offline", label: "Offline" },
+                            { value: "Online", label: "Online" },
+                            { value: "Hybrid", label: "Hybrid" },
+                          ]}
+                          className={editorSelectClass}
+                        />
+                      </Field>
+                      <Field label="Seats">
+                        <input
+                          type="number"
+                          value={form.seats ?? 40}
+                          onChange={(e) =>
+                            updateField("seats", Number(e.target.value))
+                          }
+                          className="field"
+                        />
+                      </Field>
+                      <Field label="Sort">
+                        <input
+                          type="number"
+                          value={form.sortOrder ?? 0}
+                          onChange={(e) =>
+                            updateField("sortOrder", Number(e.target.value))
+                          }
+                          className="field"
+                        />
+                      </Field>
+                    </>
+                  ) : null}
                 </div>
 
                 <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-background-alt)] px-4 py-3 text-sm">
@@ -845,14 +983,16 @@ function EventEditorModal({
                       placeholder="Building or venue name"
                     />
                   </Field>
-                  <Field label="Space / floor">
-                    <input
-                      value={form.space || ""}
-                      onChange={(e) => updateField("space", e.target.value)}
-                      className="field"
-                      placeholder="Floor, hall, or room"
-                    />
-                  </Field>
+                  {!isJam ? (
+                    <Field label="Space / floor">
+                      <input
+                        value={form.space || ""}
+                        onChange={(e) => updateField("space", e.target.value)}
+                        className="field"
+                        placeholder="Floor, hall, or room"
+                      />
+                    </Field>
+                  ) : null}
                   <Field label="Area">
                     <input
                       value={form.area || ""}
@@ -870,15 +1010,17 @@ function EventEditorModal({
                     />
                   </Field>
                 </div>
-                <Field label="Full address">
-                  <textarea
-                    value={form.address || ""}
-                    onChange={(e) => updateField("address", e.target.value)}
-                    rows={2}
-                    className="field"
-                    placeholder="Complete street address for attendees"
-                  />
-                </Field>
+                {!isJam ? (
+                  <Field label="Full address">
+                    <textarea
+                      value={form.address || ""}
+                      onChange={(e) => updateField("address", e.target.value)}
+                      rows={2}
+                      className="field"
+                      placeholder="Complete street address for attendees"
+                    />
+                  </Field>
+                ) : null}
                 <Field label="Maps link">
                   <input
                     value={form.mapsUrl || ""}
@@ -887,16 +1029,18 @@ function EventEditorModal({
                     placeholder="Google Maps share link"
                   />
                 </Field>
-                <Field label="Maps embed URL">
-                  <input
-                    value={form.mapsEmbedUrl || ""}
-                    onChange={(e) =>
-                      updateField("mapsEmbedUrl", e.target.value)
-                    }
-                    className="field"
-                    placeholder="Google Maps embed URL"
-                  />
-                </Field>
+                {!isJam ? (
+                  <Field label="Maps embed URL">
+                    <input
+                      value={form.mapsEmbedUrl || ""}
+                      onChange={(e) =>
+                        updateField("mapsEmbedUrl", e.target.value)
+                      }
+                      className="field"
+                      placeholder="Google Maps embed URL"
+                    />
+                  </Field>
+                ) : null}
               </div>
             ) : null}
 

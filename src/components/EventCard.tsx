@@ -119,6 +119,11 @@ export function EventCard({
           <Icon className="size-3" strokeWidth={2} aria-hidden />
           {label}
         </span>
+        {meetup.category === "jam" ? (
+          <span className="absolute right-3 top-3 rounded-md bg-white/90 px-2 py-1 text-[10px] font-bold tracking-[0.06em] text-[var(--brand-primary)]">
+            JAM
+          </span>
+        ) : null}
 
         <div className={cn("absolute inset-x-0 bottom-0", compact ? "p-3" : "p-3.5 md:p-4")}>
           {meetup.organization?.name ? (

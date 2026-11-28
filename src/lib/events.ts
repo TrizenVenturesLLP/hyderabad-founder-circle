@@ -35,6 +35,9 @@ export type EventSpeaker = {
 export type Meetup = {
   slug: string;
   title: string;
+  category?: "general" | "jam";
+  ticketLink?: string;
+  coverImage?: string;
   /** Hackathons link to /hackathon pages instead of the meetup page and RSVP flow. */
   kind?: "meetup" | "hackathon";
   dateISO: string;
@@ -361,6 +364,11 @@ export function mapApiEventToMeetup(raw: Record<string, unknown>): Meetup {
   return {
     slug,
     title: String(raw.title || ""),
+    category: raw.category === "jam" ? "jam" : "general",
+    ticketLink: raw.ticketLink ? String(raw.ticketLink) : undefined,
+    coverImage: raw.coverImage
+      ? eventCoverImageUrl(String(raw.coverImage))
+      : undefined,
     kind: raw.kind === "hackathon" ? "hackathon" : "meetup",
     dateISO: String(raw.dateISO || ""),
     endDateISO: raw.endDateISO ? String(raw.endDateISO) : undefined,
@@ -550,7 +558,18 @@ export function isHackathonEvent(meetup: Pick<Meetup, "kind">) {
   return meetup.kind === "hackathon";
 }
 
-export function meetupCoverImage(meetup: Pick<Meetup, "slug" | "kind">) {
+export function eventCoverImageUrl(coverImage?: string) {
+  if (!coverImage) return undefined;
+  if (!coverImage.startsWith("minio:")) return coverImage;
+  const key = coverImage.slice(6);
+  const encoded = btoa(key).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `${API_BASE}/api/events/images/${encoded}`;
+}
+
+export function meetupCoverImage(
+  meetup: Pick<Meetup, "slug" | "kind" | "coverImage">,
+) {
+  if (meetup.coverImage) return meetup.coverImage;
   if (isHackathonEvent(meetup)) return hackathonPoster;
   if (meetup.slug === "band-explorers-vybe") return "/band-explorers-vybe.jpg";
   if (meetup.slug === "hyderabad-founders-network-september") return "/september-2026-1.jpg";

@@ -152,6 +152,15 @@ export async function uploadAdminPaymentQr(file: File) {
   });
 }
 
+export async function uploadAdminEventCover(file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  return adminFetch<{ key: string }>("/api/admin/events/cover-image-upload", {
+    method: "POST",
+    body,
+  });
+}
+
 export async function createAdminEvent(payload: Partial<AdminEvent>) {
   return adminFetch<{ item: AdminEvent }>("/api/admin/events", {
     method: "POST",
@@ -757,6 +766,9 @@ export type AdminGuestFounder = {
 
 export type AdminEvent = {
   _id?: string;
+  category?: "general" | "jam";
+  ticketLink?: string;
+  coverImage?: string;
   slug: string;
   title: string;
   dateISO: string;
