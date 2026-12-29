@@ -767,6 +767,7 @@ function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string
 
 function EventDetail() {
   const { meetup } = Route.useLoaderData();
+  const isCasaGoEvent = meetup.slug === "casa-goa-new-year-rooftop-experience-2026";
   const isJam = meetup.category === "jam";
   const ticketUrl = getExternalUrl(meetup.ticketLink);
   const pageContent = getEventPageContent(meetup);
@@ -859,19 +860,28 @@ function EventDetail() {
               </>
             ) : (
               <>
-                <p className="hero-reveal text-[11px] font-medium tracking-[0.14em] text-white/72 uppercase md:text-[12px]">
-                  Trizen Community
-                </p>
-                <p
-                  className="hero-reveal hero-reveal-delay-1 mt-2 font-semibold leading-[1.02] tracking-[-0.035em] text-white md:mt-2.5"
-                  style={{
-                    fontFamily: "var(--font-brand)",
-                    fontSize: "clamp(2rem, 5.5vw, 3.35rem)",
-                  }}
-                >
-                  Hyderabad Founders Network
-                </p>
-                <h1 className="hero-reveal hero-reveal-delay-2 mt-3 max-w-[28ch] text-[clamp(1.15rem,2.4vw,1.45rem)] font-medium leading-snug tracking-tight text-white/92">
+                {!isCasaGoEvent ? (
+                  <p className="hero-reveal text-[11px] font-medium tracking-[0.14em] text-white/72 uppercase md:text-[12px]">
+                    Trizen Community
+                  </p>
+                ) : null}
+                {!isCasaGoEvent ? (
+                  <p
+                    className="hero-reveal hero-reveal-delay-1 mt-2 font-semibold leading-[1.02] tracking-[-0.035em] text-white md:mt-2.5"
+                    style={{
+                      fontFamily: "var(--font-brand)",
+                      fontSize: "clamp(2rem, 5.5vw, 3.35rem)",
+                    }}
+                  >
+                    Hyderabad Founders Network
+                  </p>
+                ) : null}
+                <h1 className={cn(
+                  "hero-reveal hero-reveal-delay-2 max-w-[28ch] font-medium leading-snug tracking-tight text-white/92",
+                  isCasaGoEvent
+                    ? "mt-0 text-[clamp(2rem,5.5vw,3.35rem)] font-semibold leading-[1.02] text-white"
+                    : "mt-3 text-[clamp(1.15rem,2.4vw,1.45rem)]",
+                )}>
                   {meetup.title}
                 </h1>
                 <p className="hero-reveal hero-reveal-delay-2 mt-3 max-w-lg text-[14px] leading-snug text-white/80 md:text-[15px]">
@@ -1224,6 +1234,7 @@ function EventDetail() {
       </section>
 
       {/* TAKEAWAYS + AGENDA */}
+      {!isCasaGoEvent ? (
       <section
         ref={takeawaysReveal.ref}
         className="border-b border-[var(--color-border)] section-space"
@@ -1311,6 +1322,7 @@ function EventDetail() {
           </div>
         </div>
       </section>
+      ) : null}
 
       {/* SPEAKERS */}
       {speakers.length > 0 ? (
@@ -1601,6 +1613,24 @@ function EventDetail() {
                   ₹{eventFeeInr(meetup)} · {seatsLabel} seats. Confirmation, venue notes, and the
                   WhatsApp link land in your inbox after you register.
                 </p>
+
+                {meetup.payment?.tickets?.length ? (
+                  <div className="mt-5">
+                    <p className="text-[11px] font-medium tracking-[0.04em] text-[var(--color-text-muted)]">
+                      Select a ticket type
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      {meetup.payment.tickets.map((ticket) => (
+                        <div key={ticket.id} className="border border-[var(--color-border)] px-3 py-2.5">
+                          <p className="text-[13px] font-medium text-foreground">{ticket.label}</p>
+                          <p className="mt-0.5 text-[14px] font-semibold text-[var(--brand-accent)]">
+                            ₹{ticket.amountInr.toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
 
                 <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-[var(--color-border)] pt-4">
                   {[

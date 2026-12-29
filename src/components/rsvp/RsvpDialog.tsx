@@ -930,7 +930,7 @@ export function RsvpDialog() {
         orderId: order.orderId,
         amount: order.amount,
         currency: order.currency,
-        name: "Hyderabad Founders Network",
+        name: "Trizen Community",
         description: `${event.title} · Event Pass`,
         method: paymentMethod,
         prefill: order.prefill,

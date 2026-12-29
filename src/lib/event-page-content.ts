@@ -154,6 +154,50 @@ const septemberAgenda: AgendaItem[] = [
 ];
 
 const EVENT_OVERRIDES: Record<string, EventPageOverrides> = {
+  "casa-goa-new-year-rooftop-experience-2026": {
+    why: {
+      label: "Why this New Year’s Eve",
+      headline: "End the year with Goa vibes in Hyderabad.",
+      paragraphs: [
+        "Casa Goa is a full-evening rooftop celebration built around great food, drinks, live music, and the energy of a New Year’s Eve countdown.",
+        "Come for the music and stay for the midnight moment, lucky draw, and an easygoing night with friends and fellow guests.",
+      ],
+      closingLine: "One night. Great vibes. A fresh start.",
+    },
+    audience: {
+      heading: "Built for a night worth remembering.",
+      intro: "Choose your pass and celebrate the final night of the year your way.",
+      items: [
+        { title: "Friends and groups", desc: "Bring your people and make the most of the group passes." },
+        { title: "Couples", desc: "Enjoy a special night out with the Couple Pass." },
+        { title: "Food and music lovers", desc: "Unlimited food, unlimited drinks, a live band, and DJ night." },
+        { title: "New Year celebrators", desc: "Be there for the midnight countdown and lucky draw." },
+      ],
+    },
+    takeaways: {
+      heading: "Your New Year’s Eve experience",
+      intro: "Everything you need for a memorable night at Casa Goa.",
+      items: [
+        { title: "Unlimited food and drinks", body: "Enjoy the evening without worrying about the next order." },
+        { title: "Live music and DJ night", body: "Move from live band energy into a late-night celebration." },
+        { title: "Midnight countdown", body: "Welcome the new year together at the rooftop celebration." },
+        { title: "Lucky draw", body: "Stay for the special New Year’s Eve surprise." },
+      ],
+    },
+    cta: {
+      label: "New Year’s Eve",
+      heading: "Ready to welcome the new year?",
+      body: "Choose your pass and join Casa Goa at Fernsnables Cafe for a night of food, music, drinks, and Goa vibes.",
+    },
+    faqs: [
+      { q: "What ticket options are available?", a: "Female Unlimited, Male Unlimited, Couple Pass, Group of 3, and Group of 4 passes are available." },
+      { q: "What is included in the pass?", a: "The experience includes unlimited food, unlimited drinks, live music, DJ night, a midnight countdown, and a lucky draw." },
+      { q: "Where is the event?", a: "Fernsnables Cafe in Manikonda, Hyderabad. Use the Get Directions button for the map location." },
+      { q: "How many guests can attend?", a: "The event has limited capacity for only 70 guests." },
+      { q: "Can I buy a group or couple pass?", a: "Yes. Couple, Group of 3, and Group of 4 passes can be selected during registration." },
+      { q: "Is the event open to everyone?", a: "Yes. Anyone can register, subject to ticket availability and venue capacity." },
+    ],
+  },
   "hyderabad-founders-network-september": {
     hero: {
       brandTitle: "Hyderabad Founders Network",
@@ -422,6 +466,7 @@ const EVENT_OVERRIDES: Record<string, EventPageOverrides> = {
 
 export function getEventPageContent(meetup: Meetup) {
   const overrides = EVENT_OVERRIDES[meetup.slug] ?? {};
+  const isCasaGoEvent = meetup.slug === "casa-goa-new-year-rooftop-experience-2026";
   return {
     hero: overrides.hero ?? null,
     why: overrides.why ?? null,
@@ -441,7 +486,8 @@ export function getEventPageContent(meetup: Meetup) {
       "Industry leaders, founders, and innovators sharing insights from the work.",
     excludeRoles: overrides.excludeRoles ?? [],
     metaOrganizer:
-      overrides.metaOrganizer ?? meetup.organization?.name ?? "Hyderabad Founders Network",
+      overrides.metaOrganizer ??
+      (isCasaGoEvent ? "Trizen Community" : meetup.organization?.name ?? "Hyderabad Founders Network"),
     hideRefreshmentsAmenity: overrides.hideRefreshmentsAmenity === true,
   };
 }

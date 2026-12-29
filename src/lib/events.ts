@@ -578,6 +578,7 @@ export function meetupCoverImage(
 
 export function meetupCoverObjectClass(meetup: Pick<Meetup, "slug" | "kind">) {
   if (isHackathonEvent(meetup) || meetup.slug === "band-explorers-vybe") return "object-top";
+  if (meetup.slug === "casa-goa-new-year-rooftop-experience-2026") return "object-top";
   if (meetup.slug === "hyderabad-founders-network-september") return "object-[center_55%]";
   return "object-[center_42%]";
 }

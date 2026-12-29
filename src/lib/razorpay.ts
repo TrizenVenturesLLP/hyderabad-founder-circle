@@ -150,7 +150,7 @@ export async function openRazorpayCheckout(options: {
     image: options.image || brandLogoUrl(),
     order_id: options.orderId,
     prefill: options.prefill,
-    theme: { color: options.themeColor ?? "#d8643c" },
+    theme: { color: options.themeColor ?? "#5b4cf5" },
     config: methodDisplayConfig(options.method),
     modal: {
       ondismiss: options.onDismiss,
