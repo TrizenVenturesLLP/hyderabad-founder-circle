@@ -13,7 +13,8 @@ import { getMeetups, getNextMeetup, isRsvpOpen, nextMeetup as fallbackNext } fro
 type RsvpContextValue = {
   open: boolean;
   event: Meetup;
-  openRsvp: (event?: Meetup) => void;
+  openRsvp: (event?: Meetup, ticketId?: string) => void;
+  ticketId?: string;
   closeRsvp: () => void;
 };
 
@@ -23,6 +24,7 @@ export function RsvpProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [defaultEvent, setDefaultEvent] = useState<Meetup>(fallbackNext);
   const [event, setEvent] = useState<Meetup>(fallbackNext);
+  const [ticketId, setTicketId] = useState<string | undefined>();
 
   useEffect(() => {
     void getMeetups().then((list) => {
@@ -37,10 +39,11 @@ export function RsvpProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openRsvp = useCallback(
-    (meetup?: Meetup) => {
+    (meetup?: Meetup, selectedTicketId?: string) => {
       const target = meetup ?? defaultEvent;
       if (!isRsvpOpen(target)) return;
       setEvent(target);
+      setTicketId(selectedTicketId);
       setOpen(true);
     },
     [defaultEvent],
@@ -49,8 +52,8 @@ export function RsvpProvider({ children }: { children: ReactNode }) {
   const closeRsvp = useCallback(() => setOpen(false), []);
 
   const value = useMemo(
-    () => ({ open, event, openRsvp, closeRsvp }),
-    [open, event, openRsvp, closeRsvp],
+    () => ({ open, event, openRsvp, closeRsvp, ticketId }),
+    [open, event, openRsvp, closeRsvp, ticketId],
   );
 
   return <RsvpContext.Provider value={value}>{children}</RsvpContext.Provider>;

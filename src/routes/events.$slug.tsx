@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -791,6 +791,10 @@ function EventDetail() {
   const completed = isMeetupCompleted(meetup);
   const eventGallery = eventGalleries[meetup.slug] ?? defaultEventGallery;
   const open = isRsvpOpen(meetup);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | undefined>(
+    meetup.payment?.tickets?.[0]?.id,
+  );
+  const selectedTicket = meetup.payment?.tickets?.find((ticket) => ticket.id === selectedTicketId);
   const hasPartners = pageContent.partnerTiers.length > 0;
   const heroContent = pageContent.hero;
   const supportedByPartners =
@@ -987,6 +991,35 @@ function EventDetail() {
                   ))}
                 </dl>
               </div>
+
+              <section className="border-t border-[var(--color-border)] pt-8">
+                <SectionLabel>About this event</SectionLabel>
+                <div className="mt-3 grid gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(15rem,0.85fr)] md:items-start md:gap-10">
+                  <div>
+                    <h2 className="font-display text-[clamp(1.5rem,2.5vw,2.05rem)] leading-[1.1] tracking-tight text-foreground">
+                      {meetup.title}
+                    </h2>
+                    <p className="mt-3 text-[14px] leading-[1.75] text-[var(--color-text-secondary)] md:text-[15px]">
+                      {meetup.blurb ||
+                        "A focused community gathering for founders, builders, operators, and people curious about the startup journey in Hyderabad."}
+                    </p>
+                  </div>
+                  <ul className="grid gap-3 border-l-2 border-[var(--brand-accent)]/25 pl-4 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
+                    <li>
+                      <strong className="font-semibold text-foreground">Meet peers</strong> who are
+                      building, learning, and shipping in Hyderabad.
+                    </li>
+                    <li>
+                      <strong className="font-semibold text-foreground">Exchange ideas</strong> in
+                      practical, open conversations.
+                    </li>
+                    <li>
+                      <strong className="font-semibold text-foreground">Leave with connections</strong>
+                      that continue beyond the room.
+                    </li>
+                  </ul>
+                </div>
+              </section>
 
               <section
                 ref={whyReveal.ref}
@@ -1620,14 +1653,28 @@ function EventDetail() {
                       Select a ticket type
                     </p>
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {meetup.payment.tickets.map((ticket) => (
-                        <div key={ticket.id} className="border border-[var(--color-border)] px-3 py-2.5">
+                      {meetup.payment.tickets.map((ticket) => {
+                        const selected = ticket.id === selectedTicketId;
+                        return (
+                        <button
+                          key={ticket.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setSelectedTicketId(ticket.id)}
+                          className={cn(
+                            "border px-3 py-2.5 text-left transition-colors",
+                            selected
+                              ? "border-[var(--brand-accent)] bg-[var(--brand-accent-soft)] ring-1 ring-[var(--brand-accent)]"
+                              : "border-[var(--color-border)] hover:border-[var(--brand-accent)]/50",
+                          )}
+                        >
                           <p className="text-[13px] font-medium text-foreground">{ticket.label}</p>
                           <p className="mt-0.5 text-[14px] font-semibold text-[var(--brand-accent)]">
                             ₹{ticket.amountInr.toLocaleString("en-IN")}
                           </p>
-                        </div>
-                      ))}
+                        </button>
+                        );
+                      })}
                     </div>
                   </div>
                 ) : null}
@@ -1637,7 +1684,7 @@ function EventDetail() {
                     { label: "Date", value: meetupDateLabel(meetup) },
                     { label: "Time", value: meetup.time },
                     { label: "Venue", value: meetup.venue },
-                    { label: "Fee", value: `₹${eventFeeInr(meetup)}` },
+                    { label: "Fee", value: `₹${(selectedTicket?.amountInr ?? eventFeeInr(meetup)).toLocaleString("en-IN")}` },
                   ].map((row) => (
                     <div key={row.label} className="min-w-0">
                       <dt className="text-[11px] font-medium tracking-[0.04em] text-[var(--color-text-muted)]">
@@ -1653,6 +1700,7 @@ function EventDetail() {
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
                   <RsvpButton
                     event={meetup}
+                    ticketId={selectedTicketId}
                     className={cn(
                       "btn-primary gap-1.5",
                       open && "ring-1 ring-[var(--brand-accent)]",

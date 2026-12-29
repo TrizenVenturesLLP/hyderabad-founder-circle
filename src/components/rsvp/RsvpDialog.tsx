@@ -299,7 +299,7 @@ const STEP2_FIELD_ORDER = [
 ] as const satisfies readonly FormErrorKey[];
 
 export function RsvpDialog() {
-  const { open, event, closeRsvp } = useRsvp();
+  const { open, event, closeRsvp, ticketId: initialTicketId } = useRsvp();
   const roleOptions = event ? getEventRoles(roles, event) : [...roles];
   const heardAboutOptions = getHeardAboutEventOptions(event);
   const [step, setStep] = useState<Step>(1);
@@ -349,6 +349,10 @@ export function RsvpDialog() {
   const stepAnimTimerRef = useRef<number | null>(null);
   const stepAnimatingRef = useRef(false);
   const funnelFiredRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (open && initialTicketId) setTicketId(initialTicketId);
+  }, [open, initialTicketId]);
 
   function fireFunnel(name: Parameters<typeof trackFunnel>[0]) {
     if (!event?.slug) return;

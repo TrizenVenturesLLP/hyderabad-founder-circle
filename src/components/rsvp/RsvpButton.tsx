@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   event?: Meetup;
+  ticketId?: string;
 };
 
 export function RsvpButton({
@@ -14,6 +15,7 @@ export function RsvpButton({
   className,
   children,
   onClick,
+  ticketId,
   ...props
 }: Props) {
   const { openRsvp } = useRsvp();
@@ -45,7 +47,7 @@ export function RsvpButton({
       className={cn(className)}
       onClick={(e) => {
         onClick?.(e);
-        openRsvp(event);
+        openRsvp(event, ticketId);
       }}
       {...props}
     >

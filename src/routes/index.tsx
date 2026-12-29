@@ -205,6 +205,15 @@ function HeroSection({ event }: { event: Meetup | null }) {
             "radial-gradient(ellipse 80% 55% at 85% 10%, color-mix(in oklab, var(--brand-accent) 14%, transparent) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 0% 100%, color-mix(in oklab, var(--brand-primary) 8%, transparent) 0%, transparent 50%)",
         }}
       />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.32] [mask-image:linear-gradient(to_bottom,black,transparent_78%)]"
+        aria-hidden
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, color-mix(in oklab, var(--color-border) 55%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--color-border) 55%, transparent) 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+        }}
+      />
 
       <div className="page-container relative grid items-center gap-7 py-9 md:gap-8 md:py-11 lg:grid-cols-12 lg:gap-10 lg:py-12">
         <div className="lg:col-span-6">
