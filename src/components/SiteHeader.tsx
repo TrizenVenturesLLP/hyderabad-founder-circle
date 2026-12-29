@@ -77,7 +77,7 @@ export function SiteHeader() {
         "sticky top-0 z-40 border-b transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ease-out",
         scrolled
           ? "border-border/80 bg-white/92 shadow-[0_1px_0_rgba(15,23,42,0.04),0_8px_24px_-16px_rgba(15,23,42,0.12)] backdrop-blur-md"
-          : "border-transparent bg-white/75 backdrop-blur-[6px]",
+          : "border-border/70 bg-white/75 backdrop-blur-[6px]",
       )}
     >
       <div className="page-container flex h-[68px] items-center justify-between md:h-[72px]">

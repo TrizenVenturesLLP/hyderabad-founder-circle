@@ -41,6 +41,7 @@ import { Route as EventsSlugRouteImport } from './routes/events.$slug'
 import { Route as DashboardTeamRouteImport } from './routes/dashboard.team'
 import { Route as DashboardCertificateRouteImport } from './routes/dashboard.certificate'
 import { Route as CommunitiesSlugRouteImport } from './routes/communities.$slug'
+import { Route as BookSlugRouteImport } from './routes/book.$slug'
 import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrations'
 import { Route as AdminHackathonsRouteImport } from './routes/admin.hackathons'
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
@@ -220,6 +221,11 @@ const CommunitiesSlugRoute = CommunitiesSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => CommunitiesRoute,
 } as any)
+const BookSlugRoute = BookSlugRouteImport.update({
+  id: '/book/$slug',
+  path: '/book/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRegistrationsRoute = AdminRegistrationsRouteImport.update({
   id: '/registrations',
   path: '/registrations',
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/admin/events': typeof AdminEventsRoute
   '/admin/hackathons': typeof AdminHackathonsRouteWithChildren
   '/admin/registrations': typeof AdminRegistrationsRoute
+  '/book/$slug': typeof BookSlugRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
   '/dashboard/certificate': typeof DashboardCertificateRoute
   '/dashboard/team': typeof DashboardTeamRoute
@@ -396,6 +403,7 @@ export interface FileRoutesByTo {
   '/admin/events': typeof AdminEventsRoute
   '/admin/hackathons': typeof AdminHackathonsRouteWithChildren
   '/admin/registrations': typeof AdminRegistrationsRoute
+  '/book/$slug': typeof BookSlugRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
   '/dashboard/certificate': typeof DashboardCertificateRoute
   '/dashboard/team': typeof DashboardTeamRoute
@@ -449,6 +457,7 @@ export interface FileRoutesById {
   '/admin/events': typeof AdminEventsRoute
   '/admin/hackathons': typeof AdminHackathonsRouteWithChildren
   '/admin/registrations': typeof AdminRegistrationsRoute
+  '/book/$slug': typeof BookSlugRoute
   '/communities/$slug': typeof CommunitiesSlugRoute
   '/dashboard/certificate': typeof DashboardCertificateRoute
   '/dashboard/team': typeof DashboardTeamRoute
@@ -503,6 +512,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/hackathons'
     | '/admin/registrations'
+    | '/book/$slug'
     | '/communities/$slug'
     | '/dashboard/certificate'
     | '/dashboard/team'
@@ -551,6 +561,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/hackathons'
     | '/admin/registrations'
+    | '/book/$slug'
     | '/communities/$slug'
     | '/dashboard/certificate'
     | '/dashboard/team'
@@ -603,6 +614,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/hackathons'
     | '/admin/registrations'
+    | '/book/$slug'
     | '/communities/$slug'
     | '/dashboard/certificate'
     | '/dashboard/team'
@@ -649,6 +661,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StoriesRoute: typeof StoriesRoute
   TermsRoute: typeof TermsRoute
+  BookSlugRoute: typeof BookSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -876,6 +889,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/communities/$slug'
       preLoaderRoute: typeof CommunitiesSlugRouteImport
       parentRoute: typeof CommunitiesRoute
+    }
+    '/book/$slug': {
+      id: '/book/$slug'
+      path: '/book/$slug'
+      fullPath: '/book/$slug'
+      preLoaderRoute: typeof BookSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/registrations': {
       id: '/admin/registrations'
@@ -1186,6 +1206,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StoriesRoute: StoriesRoute,
   TermsRoute: TermsRoute,
+  BookSlugRoute: BookSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

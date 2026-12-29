@@ -36,7 +36,6 @@ import {
   isMeetupDateConfirmed,
   meetupSeatsLabel,
   meetupCoverImage,
-  meetupCoverObjectClass,
   type EventSpeaker,
   type Meetup,
 } from "@/lib/events";
@@ -615,6 +614,22 @@ function getExternalUrl(value?: string) {
   }
 }
 
+function EventPoster({ meetup }: { meetup: Meetup }) {
+  return (
+    <div className="relative flex min-w-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-background-alt)] p-2 sm:p-4 md:self-stretch md:p-0">
+      <img
+        src={meetupCoverImage(meetup)}
+        alt={`${meetup.title} event poster`}
+        width={1920}
+        height={1080}
+        fetchPriority="high"
+        decoding="async"
+        className="max-h-[32rem] w-full object-contain md:absolute md:inset-0 md:h-full md:max-h-none md:p-4"
+      />
+    </div>
+  );
+}
+
 function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string | null }) {
   const open = isRsvpOpen(meetup);
   const completed = isMeetupCompleted(meetup);
@@ -640,24 +655,57 @@ function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string
       : meetupDateLabel(meetup));
 
   return (
-    <article className="min-h-[calc(100vh-4rem)] bg-[var(--color-background)] py-8 md:py-12">
-      <div className="page-container grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
-        <main className="min-w-0">
-          {meetup.coverImage ? (
-            <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-card)]">
-              <img
-                src={meetupCoverImage(meetup)}
-                alt={`${meetup.title} event poster`}
-                width={1920}
-                height={1080}
-                fetchPriority="high"
-                decoding="async"
-                className="max-h-[34rem] w-full object-contain"
-              />
-            </div>
-          ) : null}
+    <article className="[--color-border:var(--color-border-strong)] min-h-[calc(100vh-4rem)] bg-[var(--color-background)] py-8 md:py-12">
+      <div className="page-container grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(17rem,0.45fr)] lg:gap-8">
+        <EventPoster meetup={meetup} />
 
-          <div className="mt-6 flex flex-wrap items-center gap-2">
+
+        <aside className="min-w-0">
+          <div className="rounded-xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]">
+            <EventStatusBadge completed={completed} open={open} />
+            <h2 className="mt-3 font-display text-lg font-semibold tracking-tight text-foreground">
+              {completed ? "Event completed" : meetup.title}
+            </h2>
+            {completed ? (
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
+                This event has already taken place. Booking is no longer available.
+              </p>
+            ) : null}
+            {!completed ? (
+              ticketUrl ? (
+                <a
+                  href={ticketUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary mt-5 w-full justify-center gap-1.5"
+                >
+                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  Get tickets
+                </a>
+              ) : (
+                <RsvpButton
+                  event={meetup}
+                  className="btn-primary mt-5 w-full justify-center gap-1.5"
+                >
+                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  {open ? "Register Now" : "Coming soon"}
+                </RsvpButton>
+              )
+            ) : null}
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
+            >
+              Get Directions
+              <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+            </a>
+          </div>
+        </aside>
+      </div>
+      <main className="page-container mt-8">
+          <div className="flex flex-wrap items-center gap-2">
             {[dateLabel, meetup.area, meetupStatusLabel(meetup)].filter(Boolean).map((label) => (
               <span
                 key={label}
@@ -716,51 +764,6 @@ function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string
             </section>
           ) : null}
         </main>
-
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]">
-            <EventStatusBadge completed={completed} open={open} />
-            <h2 className="mt-3 font-display text-lg font-semibold tracking-tight text-foreground">
-              {completed ? "Event completed" : meetup.title}
-            </h2>
-            {completed ? (
-              <p className="mt-2 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
-                This event has already taken place. Booking is no longer available.
-              </p>
-            ) : null}
-            {!completed ? (
-              ticketUrl ? (
-                <a
-                  href={ticketUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary mt-5 w-full justify-center gap-1.5"
-                >
-                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
-                  Get tickets
-                </a>
-              ) : (
-                <RsvpButton
-                  event={meetup}
-                  className="btn-primary mt-5 w-full justify-center gap-1.5"
-                >
-                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
-                  {open ? "Register Now" : "Coming soon"}
-                </RsvpButton>
-              )
-            ) : null}
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
-            >
-              Get Directions
-              <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-            </a>
-          </div>
-        </aside>
-      </div>
     </article>
   );
 }
@@ -808,44 +811,93 @@ function EventDetail() {
   if (isJam) return <JamEventPage meetup={meetup} ticketUrl={ticketUrl} />;
 
   return (
-    <article className="bg-[var(--color-background)] pb-[4.75rem] lg:pb-0">
-      {/* HERO — lean first viewport */}
-      <header className="relative isolate flex min-h-[min(52dvh,460px)] flex-col overflow-hidden md:min-h-[min(56dvh,500px)]">
-        <div className="absolute inset-0 overflow-hidden" aria-hidden>
-          <div className="hero-slide absolute inset-0">
-            <img
-              src={meetupCoverImage(meetup)}
-              alt=""
-              width={1920}
-              height={1080}
-              fetchPriority="high"
-              decoding="async"
-              className={cn("h-full w-full object-cover", meetupCoverObjectClass(meetup))}
-            />
-          </div>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,10,24,0.5)_0%,rgba(8,10,24,0.78)_42%,rgba(8,10,24,0.94)_100%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(105deg,rgba(8,10,24,0.88)_0%,rgba(8,10,24,0.55)_42%,transparent_72%)]" />
-        </div>
-
-        <div className="page-container relative flex flex-1 flex-col justify-end pb-8 pt-14 md:pb-10 md:pt-16">
+    <article className="[--color-border:var(--color-border-strong)] bg-[var(--color-background)] pb-[4.75rem] lg:pb-0">
+      <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)] py-6 md:py-8">
+        <div className="page-container">
           <nav
             aria-label="Breadcrumb"
-            className="hero-reveal mb-auto flex flex-wrap items-center gap-x-1.5 pb-5 text-[12px] text-white/70 [text-shadow:0_1px_8px_rgba(0,0,0,0.5)]"
+            className=" flex flex-wrap items-center gap-x-1.5 pb-5 text-[12px] text-muted-foreground"
           >
-            <Link to="/events" className="transition-colors duration-200 hover:text-white">
+            <Link to="/events" className="transition-colors duration-200 hover:text-foreground">
               Events
             </Link>
-            <span aria-hidden className="text-white/35">
+            <span aria-hidden className="text-muted-foreground">
               /
             </span>
-            <span className="truncate text-white/80">{meetup.title}</span>
+            <span className="truncate text-foreground">{meetup.title}</span>
           </nav>
 
-          <div className="max-w-2xl [text-shadow:0_1px_14px_rgba(0,0,0,0.55)]">
+        </div>
+        <div className="page-container grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(17rem,0.45fr)] lg:gap-8">
+          <EventPoster meetup={meetup} />
+        <aside className="min-w-0">
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-background)] p-5 shadow-[var(--shadow-card)]">
+            <p className="text-[12px] font-medium tracking-[0.06em] text-[var(--brand-accent)]">
+              Tickets
+            </p>
+            <p className="mt-2 font-display text-[1.15rem] tracking-tight text-foreground">
+              {meetup.title}
+            </p>
+            <dl className="mt-4 space-y-2.5 border-t border-[var(--color-border)] pt-4 text-[13px]">
+              <div className="flex justify-between gap-3">
+                <dt className="text-[var(--color-text-muted)]">Date</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {meetupDateLabel(meetup)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-[var(--color-text-muted)]">Time</dt>
+                <dd className="text-right font-medium text-foreground">{displayTime}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-[var(--color-text-muted)]">Venue</dt>
+                <dd className="max-w-[11rem] text-right font-medium text-foreground">
+                  {meetup.venue}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-[var(--color-text-muted)]">From</dt>
+                <dd className="text-right font-medium text-foreground">
+                  ₹{eventFeeInr(meetup).toLocaleString("en-IN")}
+                </dd>
+              </div>
+            </dl>
+            <RsvpButton
+              event={meetup}
+              className="btn-primary mt-5 w-full justify-center gap-1.5"
+            >
+              <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
+              {open ? (isCasaGoEvent ? "Book Now" : "Register Now") : completed ? "Event completed" : "Coming soon"}
+            </RsvpButton>
+            {isMeetupDateConfirmed(meetup) ? (
+              <a
+                href={googleCalendarUrl(meetup)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
+              >
+                <CalendarPlus className="size-3.5" strokeWidth={1.75} />
+                Add to Google Calendar
+              </a>
+            ) : null}
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
+            >
+              Directions
+              <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
+            </a>
+          </div>
+        </aside>
+        </div>
+        <div className="page-container mt-7">
+          <div className="max-w-3xl">
             {heroContent ? (
               <>
                 <h1
-                  className="hero-reveal font-semibold leading-[1.02] tracking-[-0.035em] text-white"
+                  className="hero-reveal font-semibold leading-[1.02] tracking-[-0.035em] text-foreground"
                   style={{
                     fontFamily: "var(--font-brand)",
                     fontSize: "clamp(2.1rem, 5.8vw, 3.5rem)",
@@ -853,26 +905,26 @@ function EventDetail() {
                 >
                   {heroContent.brandTitle}
                 </h1>
-                <p className="hero-reveal hero-reveal-delay-1 mt-2.5 text-[13px] font-medium tracking-[0.14em] text-white/85 uppercase md:text-[14px]">
+                <p className="hero-reveal hero-reveal-delay-1 mt-2.5 text-[13px] font-medium tracking-[0.14em] text-foreground uppercase md:text-[14px]">
                   {heroContent.subtitle}
                 </p>
-                <p className="hero-reveal hero-reveal-delay-2 mt-4 max-w-lg text-[14px] leading-snug text-white/90 md:text-[15px]">
+                <p className="hero-reveal hero-reveal-delay-2 mt-4 max-w-lg text-[14px] leading-snug text-foreground md:text-[15px]">
                   {meetupDateLabel(meetup)} · {displayTime} · {meetupVenueLine(meetup)}
                 </p>
-                <p className="hero-reveal hero-reveal-delay-2 mt-2 text-[15px] font-semibold tracking-wide text-white md:text-[16px]">
+                <p className="hero-reveal hero-reveal-delay-2 mt-2 text-[15px] font-semibold tracking-wide text-foreground md:text-[16px]">
                   {heroContent.tagline}
                 </p>
               </>
             ) : (
               <>
                 {!isCasaGoEvent ? (
-                  <p className="hero-reveal text-[11px] font-medium tracking-[0.14em] text-white/72 uppercase md:text-[12px]">
+                  <p className="hero-reveal text-[11px] font-medium tracking-[0.14em] text-foreground uppercase md:text-[12px]">
                     Trizen Community
                   </p>
                 ) : null}
                 {!isCasaGoEvent ? (
                   <p
-                    className="hero-reveal hero-reveal-delay-1 mt-2 font-semibold leading-[1.02] tracking-[-0.035em] text-white md:mt-2.5"
+                    className="hero-reveal hero-reveal-delay-1 mt-2 font-semibold leading-[1.02] tracking-[-0.035em] text-foreground md:mt-2.5"
                     style={{
                       fontFamily: "var(--font-brand)",
                       fontSize: "clamp(2rem, 5.5vw, 3.35rem)",
@@ -882,39 +934,18 @@ function EventDetail() {
                   </p>
                 ) : null}
                 <h1 className={cn(
-                  "hero-reveal hero-reveal-delay-2 max-w-[28ch] font-medium leading-snug tracking-tight text-white/92",
+                  "hero-reveal hero-reveal-delay-2 max-w-[28ch] font-medium leading-snug tracking-tight text-foreground",
                   isCasaGoEvent
-                    ? "mt-0 text-[clamp(2rem,5.5vw,3.35rem)] font-semibold leading-[1.02] text-white"
+                    ? "mt-0 text-[clamp(2rem,5.5vw,3.35rem)] font-semibold leading-[1.02] text-foreground"
                     : "mt-3 text-[clamp(1.15rem,2.4vw,1.45rem)]",
                 )}>
                   {meetup.title}
                 </h1>
-                <p className="hero-reveal hero-reveal-delay-2 mt-3 max-w-lg text-[14px] leading-snug text-white/80 md:text-[15px]">
+                <p className="hero-reveal hero-reveal-delay-2 mt-3 max-w-lg text-[14px] leading-snug text-foreground md:text-[15px]">
                   {meetupDateLabel(meetup)} · {displayTime} · {meetupVenueLine(meetup)}
                 </p>
               </>
             )}
-            <div className="hero-reveal hero-reveal-delay-3 mt-6 flex flex-wrap items-center gap-2.5 md:mt-7">
-              <RsvpButton event={meetup} className="btn-primary gap-1.5">
-                <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
-                {open
-                  ? heroContent
-                    ? "Register Now"
-                    : isCasaGoEvent ? "Book Your Pass" : "Book your spot"
-                  : completed
-                    ? "Event completed"
-                    : "Coming soon"}
-              </RsvpButton>
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[46px] items-center justify-center gap-1.5 border border-white/35 bg-white/12 px-5 text-[14px] font-medium text-white backdrop-blur-[2px] transition-colors duration-200 hover:border-white/50 hover:bg-white/18"
-              >
-                Get Directions
-                <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-              </a>
-            </div>
           </div>
         </div>
       </header>
@@ -931,7 +962,7 @@ function EventDetail() {
         </div>
       ) : null}
 
-      {/* Ticket summary + why — sticky rail on desktop */}
+      {/* Event details */}
       <section
         ref={detailsReveal.ref}
         className="border-b border-[var(--color-border)] bg-[var(--color-surface)]"
@@ -940,7 +971,7 @@ function EventDetail() {
         <div className="page-container py-6 md:py-8">
           <div
             className={cn(
-              "reveal-up grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-10",
+              "reveal-up",
               detailsReveal.inView && "is-visible",
             )}
           >
@@ -1068,67 +1099,7 @@ function EventDetail() {
               </section>
             </div>
 
-            <aside className="hidden lg:block">
-              <div className="sticky top-24 border border-[var(--color-border)] bg-[var(--color-background)] p-5 shadow-[var(--shadow-card)]">
-                <p className="text-[12px] font-medium tracking-[0.06em] text-[var(--brand-accent)]">
-                  Tickets
-                </p>
-                <p className="mt-2 font-display text-[1.15rem] tracking-tight text-foreground">
-                  {meetup.title}
-                </p>
-                <dl className="mt-4 space-y-2.5 border-t border-[var(--color-border)] pt-4 text-[13px]">
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-[var(--color-text-muted)]">Date</dt>
-                    <dd className="text-right font-medium text-foreground">
-                      {meetupDateLabel(meetup)}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-[var(--color-text-muted)]">Time</dt>
-                    <dd className="text-right font-medium text-foreground">{displayTime}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-[var(--color-text-muted)]">Venue</dt>
-                    <dd className="max-w-[11rem] text-right font-medium text-foreground">
-                      {meetup.venue}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-[var(--color-text-muted)]">From</dt>
-                    <dd className="text-right font-medium text-foreground">
-                      ₹{eventFeeInr(meetup).toLocaleString("en-IN")}
-                    </dd>
-                  </div>
-                </dl>
-                <RsvpButton
-                  event={meetup}
-                  className="btn-primary mt-5 w-full justify-center gap-1.5"
-                >
-                  <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
-                  {open ? (isCasaGoEvent ? "Book Now" : "Register Now") : completed ? "Event completed" : "Coming soon"}
-                </RsvpButton>
-                {isMeetupDateConfirmed(meetup) ? (
-                  <a
-                    href={googleCalendarUrl(meetup)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
-                  >
-                    <CalendarPlus className="size-3.5" strokeWidth={1.75} />
-                    Add to Google Calendar
-                  </a>
-                ) : null}
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-secondary mt-2.5 w-full justify-center gap-1.5"
-                >
-                  Directions
-                  <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
-                </a>
-              </div>
-            </aside>
+
           </div>
         </div>
       </section>

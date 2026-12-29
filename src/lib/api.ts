@@ -6,10 +6,10 @@ const API_BASE =
 
 export const REGISTRATION_FEE_INR = 99;
 
-export async function quoteCoupon(eventSlug: string, ticketId: string | undefined, couponCode: string) {
+export async function quoteCoupon(eventSlug: string, ticketId: string | undefined, couponCode: string, ticketItems?: {ticketId: string; quantity: number}[]) {
   const response = await fetch(`${API_BASE}/api/payments/coupon-quote`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ eventSlug, ticketId, couponCode }),
+    body: JSON.stringify({ eventSlug, ticketId, couponCode, ticketItems }),
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Could not apply coupon.");

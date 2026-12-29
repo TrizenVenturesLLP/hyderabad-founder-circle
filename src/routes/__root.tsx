@@ -15,7 +15,6 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { trackPageview } from "../lib/analytics";
 import { SiteHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
-import { LazyRsvpDialog } from "../components/rsvp/LazyRsvpDialog";
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -166,6 +165,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isBookingPage = pathname.startsWith("/book/");
   const isAuthShell =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/admin-login") ||
@@ -214,9 +214,8 @@ function RootComponent() {
         <main id="main-content" className="min-w-0 flex-1">
           <Outlet />
         </main>
-        <SiteFooter />
+        {!isBookingPage ? <SiteFooter /> : null}
       </div>
-      <LazyRsvpDialog />
       <Toaster />
     </>
   );

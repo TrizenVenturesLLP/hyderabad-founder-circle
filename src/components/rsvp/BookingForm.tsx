@@ -49,13 +49,6 @@ import {
   saveRsvpDraft,
 } from "@/lib/rsvp-draft";
 import { links } from "@/lib/links";
-import { useRsvp } from "@/components/rsvp/rsvp-context";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -299,8 +292,7 @@ const STEP2_FIELD_ORDER = [
   "wantToMeet",
 ] as const satisfies readonly FormErrorKey[];
 
-export function RsvpDialog() {
-  const { open, event, closeRsvp, ticketId: initialTicketId } = useRsvp();
+export function BookingForm({ event, initialTicketId }: { event: Meetup; initialTicketId?: string }) {
   const roleOptions = event ? getEventRoles(roles, event) : [...roles];
   const heardAboutOptions = getHeardAboutEventOptions(event);
   const [step, setStep] = useState<Step>(1);
@@ -330,11 +322,21 @@ export function RsvpDialog() {
   const isJamRsvp = event.category === "jam";
   const selectedTicket =
     tickets.find((ticket) => ticket.id === ticketId) || tickets[0] || null;
+  const [quantities, setQuantities] = useState<Record<string, number> | null>(null);
+  const multi = isCasaGoa && tickets.length > 0;
+  const hasTicketStep = isMinimalRsvp && tickets.length > 0 && !isJamRsvp;
+  const counts = quantities ?? (selectedTicket ? { [selectedTicket.id]: 1 } : {});
+  const lines = tickets.flatMap(ticket => counts[ticket.id] > 0
+    ? [{ ticket, quantity: counts[ticket.id] }] : []);
+  const ticketItems = multi ? lines.map(({ ticket, quantity }) => ({ ticketId: ticket.id, quantity })) : undefined;
+  const guests = lines.reduce((sum, line) => sum + line.quantity * line.ticket.memberCount, 0);
+  const capacity = typeof event.seats === "number" ? event.seats : 70;
+  const passLabel = multi ? lines.map(({ticket, quantity}) => `${ticket.label} × ${quantity}`).join(", ") : selectedTicket?.label;
   const needsGuest = !isCasaGoa && (selectedTicket?.memberCount || 1) > 1;
   const [quote, setQuote] = useState<{ key: string; discountInr: number; totalInr: number } | null>(null);
-  const quoteKey = JSON.stringify([event.slug, selectedTicket?.id, couponCode.trim()]);
+  const quoteKey = JSON.stringify([event.slug, selectedTicket?.id, ticketItems, couponCode.trim()]);
   const applied = quote?.key === quoteKey ? quote : null;
-  const subtotal =
+  const subtotal = multi ? lines.reduce((sum, line) => sum + line.quantity * line.ticket.amountInr, 0) :
     selectedTicket?.amountInr ||
     paymentConfig?.amountInr ||
     eventFeeInr(event) ||
@@ -347,7 +349,7 @@ export function RsvpDialog() {
     (method) => method.type !== "razorpay" && method.qrImageUrl,
   );
   const [draftRestored, setDraftRestored] = useState(false);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  
   const [stepAnim, setStepAnim] = useState<
     "enter-forward" | "enter-back" | "exit-forward" | "exit-back" | null
   >(null);
@@ -359,8 +361,8 @@ export function RsvpDialog() {
   const funnelFiredRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (open && initialTicketId) setTicketId(initialTicketId);
-  }, [open, initialTicketId]);
+    if (initialTicketId) setTicketId(initialTicketId);
+  }, [initialTicketId]);
 
   function fireFunnel(name: Parameters<typeof trackFunnel>[0]) {
     if (!event?.slug) return;
@@ -371,16 +373,12 @@ export function RsvpDialog() {
   }
 
   useEffect(() => {
-    if (!open) {
-      funnelFiredRef.current.clear();
-      return;
-    }
     if (!event?.slug) return;
     fireFunnel("rsvp_open");
-  }, [open, event?.slug]);
+  }, [event?.slug]);
 
   useEffect(() => {
-    if (!open || !event?.slug) return;
+    if (!event?.slug) return;
     if (typeof step === "number") {
       if (step === 2) fireFunnel("rsvp_details");
       if (step === 3) {
@@ -389,10 +387,10 @@ export function RsvpDialog() {
       }
     }
     if (step === "success") fireFunnel("rsvp_success");
-  }, [open, event?.slug, step, isMinimalRsvp, isJamRsvp]);
+  }, [event?.slug, step, isMinimalRsvp, isJamRsvp]);
 
   useEffect(() => {
-    if (!open || !event?.slug) return;
+    if (!event?.slug) return;
     let cancelled = false;
     void fetchPaymentConfig(event.slug)
       .then((config) => {
@@ -410,7 +408,7 @@ export function RsvpDialog() {
     return () => {
       cancelled = true;
     };
-  }, [open, event?.slug]);
+  }, [event?.slug]);
 
   useEffect(() => {
     const el = formScrollRef.current;
@@ -456,14 +454,13 @@ export function RsvpDialog() {
   }
 
   useEffect(() => {
-    if (!open) return;
 
     skipNextSaveRef.current = true;
     const draft = loadRsvpDraft(event.slug);
     if (draft && hasRsvpDraftContent(draft.form)) {
       setForm({ ...emptyForm, ...draft.form } satisfies FormState);
-      setStep(draft.step);
-      setPanelStep(draft.step);
+      setStep(hasTicketStep ? 1 : draft.step);
+      setPanelStep(hasTicketStep ? 1 : draft.step);
       setStepAnim(null);
       stepAnimatingRef.current = false;
       setPaymentMethod(draft.paymentMethod);
@@ -486,10 +483,10 @@ export function RsvpDialog() {
       setPaymentPendingReview(false);
       setDraftRestored(false);
     }
-  }, [open, event.slug]);
+  }, [event.slug, hasTicketStep]);
 
   useEffect(() => {
-    if (!open || step === "success" || step === "processing") return;
+    if (step === "success" || step === "processing") return;
     if (skipNextSaveRef.current) {
       skipNextSaveRef.current = false;
       return;
@@ -505,39 +502,7 @@ export function RsvpDialog() {
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [open, event.slug, form, step, paymentMethod]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const { body } = document;
-    const scrollY = window.scrollY;
-    const previous = {
-      overflow: body.style.overflow,
-      position: body.style.position,
-      top: body.style.top,
-      width: body.style.width,
-      paddingRight: body.style.paddingRight,
-    };
-    const scrollbarGap = window.innerWidth - document.documentElement.clientWidth;
-
-    body.style.overflow = "hidden";
-    body.style.position = "fixed";
-    body.style.top = `-${scrollY}px`;
-    body.style.width = "100%";
-    if (scrollbarGap > 0) {
-      body.style.paddingRight = `${scrollbarGap}px`;
-    }
-
-    return () => {
-      body.style.overflow = previous.overflow;
-      body.style.position = previous.position;
-      body.style.top = previous.top;
-      body.style.width = previous.width;
-      body.style.paddingRight = previous.paddingRight;
-      window.scrollTo(0, scrollY);
-    };
-  }, [open]);
+  }, [event.slug, form, step, paymentMethod]);
 
   function resetAll() {
     setStep(1);
@@ -548,6 +513,7 @@ export function RsvpDialog() {
     setErrors({});
     setSubmitting(false);
     setPaymentMethod("upi");
+    setQuantities(null);
     setTicketId("");
     setCouponCode("");
     setQuote(null);
@@ -556,7 +522,7 @@ export function RsvpDialog() {
     setPaymentProofName("");
     setPaymentPendingReview(false);
     setDraftRestored(false);
-    setCheckoutOpen(false);
+
   }
 
   function clearSavedDetails() {
@@ -573,6 +539,7 @@ export function RsvpDialog() {
         email: form.email.trim().toLowerCase(),
         phone: form.phone.trim(),
         countryCode: "+91",
+        heardAboutEvent: form.heardAboutEvent,
         event: eventPayload(event),
       };
     }
@@ -741,7 +708,7 @@ export function RsvpDialog() {
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
         next.email = "Please enter a valid email.";
       }
-      if (!selectedTicket) {
+      if (!selectedTicket || (multi && (!lines.length || guests > capacity))) {
         next.company = "Please select a ticket option.";
       }
       if (needsGuest) {
@@ -786,6 +753,14 @@ export function RsvpDialog() {
       next.leaveWith = "Please select at least one option.";
     }
     if (!form.industry) next.industry = "Please select your industry.";
+    return next;
+  }
+
+  function validateTicketStep() {
+    const next: Partial<Record<FormErrorKey, string>> = {};
+    if (!selectedTicket || (multi && (!lines.length || guests > capacity))) {
+      next.company = "Please select a ticket option.";
+    }
     return next;
   }
 
@@ -851,6 +826,18 @@ export function RsvpDialog() {
   }
 
   function goNext() {
+    if (hasTicketStep) {
+      const next = validateTicketStep();
+      setErrors(next);
+      if (firstErrorKey(next, ["company"])) {
+        scrollToField("company");
+        return;
+      }
+      setErrors({});
+      moveToStep(2);
+      return;
+    }
+
     const next = validateStep1();
     setErrors(next);
     const key = firstErrorKey(
@@ -879,6 +866,27 @@ export function RsvpDialog() {
 
   function goToPayment() {
     if (step !== 2) return;
+    if (hasTicketStep) {
+      const next = validateStep1();
+      setErrors(next);
+      const key = firstErrorKey(next, [
+        "name",
+        "email",
+        "phone",
+        "guestName",
+        "guestEmail",
+        "guestPhone",
+        "company",
+      ]);
+      if (key) {
+        scrollToField(key);
+        return;
+      }
+      setErrors({});
+      moveToStep(3);
+      return;
+    }
+
     const next = validateStep2();
     setErrors(next);
     const key = firstErrorKey(next, STEP2_FIELD_ORDER);
@@ -904,7 +912,13 @@ export function RsvpDialog() {
     toast.dismiss();
     try {
       if (!isManualCheckout && couponCode.trim() && !applied) throw new Error("Apply your coupon or clear the code before paying.");
-      const payload = { ...buildRsvpPayload(), ticketId: selectedTicket?.id, couponCode: !isManualCheckout && applied ? couponCode.trim() : undefined };
+      const payload = {
+        ...buildRsvpPayload(),
+        formMode: isMinimalRsvp ? "minimal" as const : "full" as const,
+        ticketId: selectedTicket?.id,
+        ticketItems,
+        couponCode: !isManualCheckout && applied ? couponCode.trim() : undefined,
+      };
 
       if (isManualCheckout) {
         if (!proofFile) {
@@ -920,8 +934,6 @@ export function RsvpDialog() {
           ...payload,
           provider,
           proofKey,
-          ticketId: selectedTicket?.id,
-          formMode: isMinimalRsvp ? "minimal" : "full",
         });
         setPaymentPendingReview(true);
         setStep("success");
@@ -939,7 +951,7 @@ export function RsvpDialog() {
         paymentMethod,
       });
 
-      setCheckoutOpen(true);
+
       await openRazorpayCheckout({
         keyId: order.keyId,
         orderId: order.orderId,
@@ -950,12 +962,12 @@ export function RsvpDialog() {
         method: paymentMethod,
         prefill: order.prefill,
         onDismiss: () => {
-          setCheckoutOpen(false);
+      
           setSubmitting(false);
           toast.message("Payment cancelled. You can try again when ready.");
         },
         onSuccess: (response) => {
-          setCheckoutOpen(false);
+      
           void (async () => {
             try {
               setStep("processing");
@@ -987,7 +999,7 @@ export function RsvpDialog() {
         },
       });
     } catch (err) {
-      setCheckoutOpen(false);
+  
       setStep(3);
       setPanelStep(3);
       const message =
@@ -1026,22 +1038,6 @@ export function RsvpDialog() {
     e.preventDefault();
   }
 
-  function handleClose() {
-    if (step !== "success" && step !== "processing") {
-      saveRsvpDraft(event.slug, {
-        form,
-        step: step === 2 || step === 3 ? step : 1,
-        paymentMethod,
-      });
-      closeRsvp();
-      return;
-    }
-
-    clearRsvpDraft(event.slug);
-    closeRsvp();
-    window.setTimeout(resetAll, 200);
-  }
-
   const dateConfirmed = isMeetupDateConfirmed(event);
   const day = dateConfirmed ? new Date(event.dateISO + "T12:00:00") : null;
   const dayNum = day?.getDate();
@@ -1049,59 +1045,122 @@ export function RsvpDialog() {
     ?.toLocaleDateString("en-IN", { month: "short" })
     .toUpperCase();
   const weekday = day?.toLocaleDateString("en-IN", { weekday: "long" });
+  const ticketStepHeight = 320 + tickets.length * 68;
+
+  const ticketSelector = (
+    <Field
+      fieldKey="company"
+      label="Ticket"
+      required
+      error={errors.company}
+    >
+      {multi ? (
+        <div className="divide-y rounded-lg border px-4">
+          {tickets.map((ticket) => {
+            const quantity = counts[ticket.id] || 0;
+            const change = (delta: number) => {
+              setQuantities({ ...counts, [ticket.id]: quantity + delta });
+              setErrors((previous) => ({ ...previous, company: undefined }));
+            };
+            return (
+              <div
+                key={ticket.id}
+                className="flex items-center justify-between gap-3 py-3"
+              >
+                <div>
+                  <p className="font-medium">{ticket.label}</p>
+                  <p className="text-sm text-muted-foreground">
+                    ₹{ticket.amountInr.toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    className="size-9 rounded-full border disabled:opacity-30"
+                    type="button"
+                    aria-label={`Remove one ${ticket.label}`}
+                    disabled={!quantity}
+                    onClick={() => change(-1)}
+                  >
+                    −
+                  </button>
+                  <span className="min-w-5 text-center tabular-nums">
+                    {quantity}
+                  </span>
+                  <button
+                    className="size-9 rounded-full border disabled:opacity-30"
+                    type="button"
+                    aria-label={`Add one ${ticket.label}`}
+                    disabled={guests + ticket.memberCount > capacity}
+                    onClick={() => change(1)}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {tickets.map((ticket) => {
+            const selected = (ticketId || selectedTicket?.id) === ticket.id;
+            return (
+              <button
+                key={ticket.id}
+                type="button"
+                onClick={() => {
+                  setTicketId(ticket.id);
+                  setErrors((previous) => ({
+                    ...previous,
+                    company: undefined,
+                    guestName: undefined,
+                    guestPhone: undefined,
+                    guestEmail: undefined,
+                  }));
+                }}
+                className={cn(
+                  "border px-4 py-3.5 text-left transition-colors",
+                  selected
+                    ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)]"
+                    : "border-[var(--color-border)] bg-[var(--color-surface)]",
+                )}
+              >
+                <p className="text-sm font-medium text-foreground">
+                  ₹{ticket.amountInr}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {ticket.label}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </Field>
+  );
 
   return (
-    <Dialog
-      open={open}
-      modal={!checkoutOpen}
-      onOpenChange={(next) => {
-        if (!next) {
-          if (checkoutOpen) return;
-          handleClose();
-        }
-      }}
-    >
-      <DialogContent
-        closeLabel={step === "success" ? "Close" : undefined}
-        overlayClassName={
-          checkoutOpen ? "pointer-events-none bg-black/40" : undefined
-        }
-        data-rsvp-dialog
-        onOpenAutoFocus={(e) => {
-          // Keep focus in dialog; avoid jumping page scroll under the modal.
-          if (step === "success" || step === "processing" || checkoutOpen) e.preventDefault();
-        }}
-        onInteractOutside={(e) => {
-          if (checkoutOpen || step === "processing") e.preventDefault();
-        }}
-        onPointerDownOutside={(e) => {
-          if (checkoutOpen || step === "processing") e.preventDefault();
-        }}
-        onFocusOutside={(e) => {
-          if (checkoutOpen || step === "processing") e.preventDefault();
-        }}
-        onWheel={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
-        className={cn(
-          "rsvp-dialog-content flex flex-col gap-0 overflow-hidden overscroll-contain !rounded-none border-border/80 bg-background p-0 shadow-[0_28px_70px_-30px_rgba(0,0,0,0.45)] sm:!rounded-none",
-          checkoutOpen && "pointer-events-none",
-          // Mobile bottom sheet — override dialog.tsx center + translate (causes left shift on iOS)
-          "max-sm:!fixed max-sm:!inset-x-0 max-sm:!bottom-0 max-sm:!top-auto max-sm:!left-0 max-sm:!right-0",
-          "max-sm:!w-full max-sm:!max-w-none max-sm:!translate-x-0 max-sm:!translate-y-0",
-          "max-sm:max-h-[92dvh] max-sm:pb-[env(safe-area-inset-bottom,0px)]",
-          "max-sm:data-[state=open]:!animate-none max-sm:data-[state=closed]:!animate-none",
-          step === "success" || step === "processing"
-            ? "max-h-[min(92dvh,560px)] max-sm:!w-full max-sm:!max-w-none !w-[80vw] !max-w-[80vw]"
-            : "max-h-[min(92dvh,880px)] max-sm:w-full w-[80vw] max-w-[1200px] sm:max-w-[1200px]",
-        )}
+    <main className="page-container flex h-[calc(100dvh-69px)] min-h-0 flex-col overflow-hidden py-1 md:h-[calc(100dvh-73px)] md:py-5">
+      <Link
+        to="/events/$slug"
+        params={{ slug: event.slug }}
+        className="inline-flex -ml-2 shrink-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm"
       >
-        <DialogTitle className="sr-only">
-          {event.title} — Registration
-        </DialogTitle>
-        <DialogDescription className="sr-only">
-          Register for {event.title}
-        </DialogDescription>
-
+        <ArrowLeft className="size-4" />
+        Event details
+      </Link>
+      <div
+        className="min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--color-border-strong)] bg-white"
+        style={
+          hasTicketStep && panelStep === 1
+            ? {
+                flex: "0 1 auto",
+                height: `${ticketStepHeight}px`,
+                maxHeight: "100%",
+              }
+            : undefined
+        }
+      >
         {step === "success" ? (
           <SuccessView
             event={event}
@@ -1111,22 +1170,20 @@ export function RsvpDialog() {
         ) : step === "processing" ? (
           <ProcessingView />
         ) : (
-          <div className="grid min-h-0 flex-1 md:grid-cols-12">
-            <div className="flex min-h-0 min-w-0 flex-col md:col-span-8 md:border-r md:border-border/70">
-                <header className="shrink-0 border-b border-[var(--color-border)] px-4 pb-4 pt-6 pr-14 sm:px-6 sm:pt-7 sm:pr-16">
-                <div className="flex items-center gap-2.5">
+          <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-12">
+            <div className="flex h-full min-h-0 min-w-0 flex-col md:col-span-8 md:border-r md:border-border/70">
+                <header className="shrink-0 border-b border-[var(--color-border)] px-3 pb-2 pt-2 sm:px-6 sm:pb-2 sm:pt-3">
+                <div className={cn("hidden items-center gap-2.5 sm:flex", hasTicketStep && "sm:hidden")}>
                   <span className="h-px w-6 bg-[var(--brand-accent)]" aria-hidden />
                   <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--brand-accent)]">
                     Registration
                   </p>
                 </div>
-                <h2 className="mt-3 break-words font-display text-[1.35rem] tracking-tight text-foreground sm:text-[1.65rem]">
+                <h2 className="mt-0 break-words font-display text-base leading-tight tracking-tight text-foreground sm:mt-2 sm:text-[1.45rem]">
                   {event.title}
                 </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  {isMinimalRsvp || isJamRsvp
-                    ? `Reserve your spot · ${event.city}`
-                    : `Reserve your seat · ${event.city}`}
+                <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-muted-foreground sm:mt-1 sm:line-clamp-none sm:text-sm">
+                  {meetupDateLabel(event)} · {isCasaGoa ? "7:30 PM – 1:00 AM (1 January)" : event.time} · {event.venue}
                 </p>
                 {draftRestored || hasRsvpDraftContent(form) ? (
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1145,6 +1202,7 @@ export function RsvpDialog() {
                 <Stepper
                   step={typeof step === "number" ? step : panelStep}
                   minimal={isMinimalRsvp || isJamRsvp}
+                  ticketFlow={hasTicketStep}
                 />
               </header>
 
@@ -1153,13 +1211,15 @@ export function RsvpDialog() {
                   ref={formScrollRef}
                   className="rsvp-step-viewport scrollbar-none min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 pb-5 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5"
                 >
-                  <MobileEventSummary
-                    event={event}
-                    monthShort={monthShort}
-                    dayNum={dayNum}
-                    weekday={weekday}
-                    dateConfirmed={dateConfirmed}
-                  />
+                  {!hasTicketStep ? (
+                    <MobileEventSummary
+                      event={event}
+                      monthShort={monthShort}
+                      dayNum={dayNum}
+                      weekday={weekday}
+                      dateConfirmed={dateConfirmed}
+                    />
+                  ) : null}
 
                   <div
                     key={panelStep}
@@ -1171,11 +1231,25 @@ export function RsvpDialog() {
                       stepAnim === "enter-back" && "rsvp-step-enter-back",
                     )}
                   >
-                  {panelStep === 1 ? (
+                  {panelStep === 1 && hasTicketStep ? (
                     <section className="space-y-5">
                       <div>
                         <h3 className="text-base font-medium text-foreground">
-                          {isMinimalRsvp
+                          Select tickets
+                        </h3>
+                      </div>
+                      {ticketSelector}
+                    </section>
+                  ) : null}
+
+                  {((panelStep === 1 && !hasTicketStep) ||
+                    (panelStep === 2 && hasTicketStep)) ? (
+                    <section className="space-y-5">
+                      <div>
+                        <h3 className="text-base font-medium text-foreground">
+                          {hasTicketStep
+                            ? "Your details"
+                            : isMinimalRsvp
                             ? "Register for the evening"
                             : "Your details"}
                         </h3>
@@ -1183,9 +1257,13 @@ export function RsvpDialog() {
                           {isJamRsvp
                             ? "Enter your name and mobile number. Email is optional."
                             : isCasaGoa
-                            ? "Enter your details, select your preferred pass and complete payment to confirm your booking."
+                            ? hasTicketStep
+                              ? "Enter your details to continue with your booking."
+                              : "Enter your details, select your preferred pass and complete payment to confirm your booking."
                             : isMinimalRsvp
-                            ? "Choose your pass, enter your details and complete payment to secure your place."
+                            ? hasTicketStep
+                              ? "Enter your details to continue with your booking."
+                              : "Choose your pass, enter your details and complete payment to secure your place."
                             : "Tell us a bit about yourself to continue."}
                         </p>
                       </div>
@@ -1266,48 +1344,7 @@ export function RsvpDialog() {
 
                       {isMinimalRsvp && !isJamRsvp ? (
                         <>
-                        <Field
-                          fieldKey="company"
-                          label="Ticket"
-                          required
-                          error={errors.company}
-                        >
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {tickets.map((ticket) => {
-                              const selected =
-                                (ticketId || selectedTicket?.id) === ticket.id;
-                              return (
-                                <button
-                                  key={ticket.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setTicketId(ticket.id);
-                                    setErrors((prev) => ({
-                                      ...prev,
-                                      company: undefined,
-                                      guestName: undefined,
-                                      guestPhone: undefined,
-                                      guestEmail: undefined,
-                                    }));
-                                  }}
-                                  className={cn(
-                                    "border px-4 py-3.5 text-left transition-colors",
-                                    selected
-                                      ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)]"
-                                      : "border-[var(--color-border)] bg-[var(--color-surface)]",
-                                  )}
-                                >
-                                  <p className="text-sm font-medium text-foreground">
-                                    ₹{ticket.amountInr}
-                                  </p>
-                                  <p className="mt-1 text-xs text-muted-foreground">
-                                    {ticket.label}
-                                  </p>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </Field>
+                        {!hasTicketStep ? ticketSelector : null}
 
                         {needsGuest ? (
                           <div className="space-y-4 border border-[var(--color-border)] bg-[var(--color-background-alt)] p-4">
@@ -1531,7 +1568,7 @@ export function RsvpDialog() {
                     </section>
                   ) : null}
 
-                  {panelStep === 2 ? (
+                  {panelStep === 2 && !hasTicketStep ? (
                     <section className="space-y-6">
                       <div data-rsvp-field="heardAboutEvent">
                         <Label className="text-[13px] font-medium text-foreground/90">
@@ -1856,7 +1893,7 @@ export function RsvpDialog() {
                         <div className="mt-2 flex gap-2"><input id="checkout-coupon" className={fieldClass} value={couponCode} maxLength={40} onChange={e => {setCouponCode(e.target.value.toUpperCase()); setQuote(null);}} />
                         <button type="button" className="btn-secondary" disabled={!couponCode.trim()} onClick={async () => {
                           if (applied) { setCouponCode(""); setQuote(null); return; }
-                          try { setQuote({ ...await quoteCoupon(event.slug, selectedTicket?.id, couponCode.trim()), key: quoteKey }); }
+                          try { setQuote({ ...await quoteCoupon(event.slug, selectedTicket?.id, couponCode.trim(), ticketItems), key: quoteKey }); }
                           catch (error) { setQuote(null); toast.error(error instanceof Error ? error.message : "Could not apply coupon."); }
                         }}>{applied ? "Remove" : "Apply"}</button></div>
                         {applied && <p role="status" className="mt-2 text-sm">Discount ₹{applied.discountInr} · Pay ₹{feeInr}</p>}
@@ -1870,7 +1907,7 @@ export function RsvpDialog() {
                         <p className="mt-1 text-sm text-muted-foreground">
                           {isManualCheckout
                             ? manualQrMethod
-                              ? `Scan the QR code in the payment summary on the right, pay ₹${feeInr}${selectedTicket ? ` for ${selectedTicket.label}` : ""}, then upload your payment screenshot below.`
+                              ? `Scan the payment QR code, pay ₹${feeInr}${passLabel ? ` for ${passLabel}` : ""}, then upload your payment screenshot below.`
                               : `Pay ₹${feeInr} using one of the options below, then upload your payment screenshot.`
                             : `Complete your ₹${feeInr} registration fee securely via Razorpay.`}
                         </p>
@@ -2035,55 +2072,45 @@ export function RsvpDialog() {
                       </div>
                       )}
 
-                      <div className="flex items-start gap-2.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-3 text-xs leading-relaxed text-muted-foreground md:hidden">
-                        <Info
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand-accent)]"
-                          strokeWidth={1.75}
-                        />
-                        <p>
-                          {isManualCheckout
-                            ? "After you pay, submit this form. Organizers will verify and confirm your registration."
-                            : "We do not store your card details or financial information. Payments are processed securely by Razorpay."}
-                        </p>
-                      </div>
-
-                      <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4 md:hidden">
-                        <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--brand-accent)]">
-                          Payment summary
-                        </p>
-                        <div className="mt-3 flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">
-                            {selectedTicket
-                              ? selectedTicket.label
-                              : "Event Pass × 1"}
-                          </span>
-                          <span className="font-medium text-foreground">
-                            ₹{feeInr}
-                          </span>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-3">
-                          <span className="text-sm font-medium text-foreground">
-                            Total
-                          </span>
-                          <span className="font-display text-xl text-foreground">
-                            ₹{feeInr}
-                          </span>
-                        </div>
-                      </div>
                     </section>
                   ) : null}
                   </div>
                 </div>
 
-                <footer className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3.5 sm:px-6">
-                  <div className="flex min-w-0 items-stretch gap-2 sm:gap-3">
+                <footer className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 sm:px-6 sm:py-3.5">
+                  {hasTicketStep && step === 1 ? (
+                    <div className="flex items-center justify-between gap-3 text-sm md:hidden">
+                      <span className="min-w-0 truncate text-muted-foreground">
+                        {multi
+                          ? `${lines.reduce((sum, line) => sum + line.quantity, 0)} tickets · ${guests} guests`
+                          : passLabel || "Select a ticket"}
+                        <span className="block font-semibold text-foreground">
+                          ₹{feeInr.toLocaleString("en-IN")}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={goNext}
+                        className={cn(btnPrimaryClass, "min-h-10 shrink-0 px-4")}
+                      >
+                        Continue
+                        <ArrowRight className="size-3.5" aria-hidden />
+                      </button>
+                    </div>
+                  ) : null}
+                  <div
+                    className={cn(
+                      "flex min-w-0 items-stretch gap-2 sm:gap-3",
+                      hasTicketStep && step === 1 && "hidden md:flex",
+                    )}
+                  >
                     {step === 2 || step === 3 ? (
                       <button
                         type="button"
                         onClick={() =>
                           moveToStep(
                             step === 3
-                              ? (isMinimalRsvp || isJamRsvp ? 1 : 2)
+                              ? (hasTicketStep ? 2 : isMinimalRsvp || isJamRsvp ? 1 : 2)
                               : 1,
                           )
                         }
@@ -2106,7 +2133,9 @@ export function RsvpDialog() {
                         className={cn(btnPrimaryClass, "min-w-0 flex-1 px-3 sm:flex-none sm:px-6")}
                       >
                         {isMinimalRsvp || isJamRsvp
-                          ? "Continue to payment"
+                          ? hasTicketStep
+                            ? "Continue to details"
+                            : "Continue to payment"
                           : "Next step"}
                         <ArrowRight
                           className="size-3.5 shrink-0"
@@ -2120,7 +2149,7 @@ export function RsvpDialog() {
                         onClick={goToPayment}
                         className={cn(btnPrimaryClass, "min-w-0 flex-1 px-3 sm:flex-none sm:px-6")}
                       >
-                        Next step
+                        {hasTicketStep ? "Continue to payment" : "Next step"}
                         <ArrowRight
                           className="size-3.5 shrink-0"
                           strokeWidth={1.75}
@@ -2176,27 +2205,30 @@ export function RsvpDialog() {
               </form>
             </div>
 
-            <aside className="hidden min-h-0 bg-secondary/40 md:col-span-4 md:flex md:flex-col">
-              <div className="flex h-full min-h-0 flex-col overflow-y-auto px-7 py-8 lg:px-8 lg:py-10">
-                {step === 3 ? (
+            <aside className="hidden min-h-0 flex-col overflow-y-auto bg-secondary/40 md:col-span-4 md:flex">
+              <div className="flex min-h-0 flex-col px-7 py-8 lg:px-8 lg:py-10">
+                {step === 3 || hasTicketStep ? (
                   <>
                     <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
-                      Payment summary
+                      Booking summary
                     </p>
                     <h3 className="mt-4 font-display text-[1.45rem] leading-snug tracking-tight text-foreground">
                       {event.title}
                     </h3>
                     <div className="mt-6 space-y-3 text-sm">
+                      {multi && <p className="text-sm text-muted-foreground">{lines.reduce((sum, line) => sum + line.quantity, 0)} passes · {guests} guests</p>}
+                      {multi ? lines.map(({ticket, quantity}) => <div key={ticket.id} className="flex justify-between gap-3"><span>{ticket.label} × {quantity}</span><span>₹{(ticket.amountInr * quantity).toLocaleString("en-IN")}</span></div>) : (
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-muted-foreground">
-                          {selectedTicket
-                            ? `${selectedTicket.label}`
+                          {passLabel
+                            ? passLabel
                             : "Event Pass × 1"}
                         </span>
                         <span className="font-medium text-foreground">
                           ₹{subtotal}
                         </span>
                       </div>
+                      )}
                       {applied && <div className="flex justify-between text-emerald-700"><span>{couponCode} discount</span><span>−₹{applied.discountInr}</span></div>}
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-muted-foreground">Sub total</span>
@@ -2211,8 +2243,8 @@ export function RsvpDialog() {
                         </span>
                       </div>
                     </div>
-                    {isManualCheckout && manualQrMethod ? (
-                      <div className="mt-6 border border-border/70 bg-card p-4 text-center">
+                    {step === 3 && isManualCheckout && manualQrMethod ? (
+                      <div className="mt-6 hidden border border-border/70 bg-card p-4 text-center md:block">
                         <p className="text-xs font-medium text-foreground">
                           Scan to pay ₹{feeInr}
                         </p>
@@ -2325,8 +2357,8 @@ export function RsvpDialog() {
             </aside>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </div>
+    </main>
   );
 }
 
@@ -2406,10 +2438,24 @@ function MobileEventSummary({
 function Stepper({
   step,
   minimal = false,
+  ticketFlow = false,
 }: {
   step: 1 | 2 | 3;
   minimal?: boolean;
+  ticketFlow?: boolean;
 }) {
+  if (ticketFlow) {
+    return (
+      <ol className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto text-xs sm:mt-5 sm:gap-3 sm:text-sm">
+        <StepItem n={1} label="Select tickets" active={step === 1} done={step > 1} />
+        <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
+        <StepItem n={2} label="Your details" active={step === 2} done={step > 2} />
+        <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
+        <StepItem n={3} label="Payment" active={step === 3} done={false} />
+      </ol>
+    );
+  }
+
   if (minimal) {
     return (
       <ol className="mt-4 flex min-w-0 items-center gap-1.5 overflow-x-auto text-sm sm:mt-5 sm:gap-3">
@@ -2530,7 +2576,6 @@ function SuccessView({
   registrantName: string;
   pendingReview: boolean;
 }) {
-  const { closeRsvp } = useRsvp();
   const dateConfirmed = isMeetupDateConfirmed(event);
   const day = dateConfirmed ? new Date(event.dateISO + "T12:00:00") : null;
   const dayNum = day?.getDate();
@@ -2588,9 +2633,6 @@ function SuccessView({
       <Link
         to="/badge"
         search={badgeSearch}
-        onClick={() => {
-          closeRsvp();
-        }}
         className={cn(btnPrimaryClass, "w-full gap-2 px-3.5 text-[13px] sm:px-4 sm:text-sm")}
       >
         <ImagePlus className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={1.75} />

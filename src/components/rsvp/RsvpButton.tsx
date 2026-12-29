@@ -1,8 +1,9 @@
+import { useNavigate } from "@tanstack/react-router";
 import { type ButtonHTMLAttributes } from "react";
 import { CheckCircle2, Hourglass } from "lucide-react";
 import type { Meetup } from "@/lib/events";
 import { isMeetupCompleted, isRsvpOpen } from "@/lib/events";
-import { useRsvp } from "@/components/rsvp/rsvp-context";
+import { useDefaultBookingEvent } from "@/components/rsvp/rsvp-context";
 import { cn } from "@/lib/utils";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -18,8 +19,10 @@ export function RsvpButton({
   ticketId,
   ...props
 }: Props) {
-  const { openRsvp } = useRsvp();
-  const closed = event ? !isRsvpOpen(event) : false;
+  const defaultEvent = useDefaultBookingEvent();
+  const navigate = useNavigate();
+  const target = event ?? defaultEvent;
+  const closed = !isRsvpOpen(target);
 
   if (closed) {
     const completed = Boolean(event && isMeetupCompleted(event));
@@ -47,7 +50,7 @@ export function RsvpButton({
       className={cn(className)}
       onClick={(e) => {
         onClick?.(e);
-        openRsvp(event, ticketId);
+        void navigate({ to: "/book/$slug", params: { slug: target.slug }, search: { ticket: ticketId } });
       }}
       {...props}
     >
