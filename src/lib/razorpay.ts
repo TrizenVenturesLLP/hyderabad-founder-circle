@@ -151,7 +151,9 @@ export async function openRazorpayCheckout(options: {
     order_id: options.orderId,
     prefill: options.prefill,
     theme: { color: options.themeColor ?? "#5b4cf5" },
-    config: methodDisplayConfig(options.method),
+    // Do not restrict checkout to the method selected in our form. Razorpay
+    // should show all methods enabled for the account, including cards and
+    // supported UPI apps such as PhonePe, Google Pay, and Paytm.
     modal: {
       ondismiss: options.onDismiss,
     },

@@ -44,6 +44,7 @@ import { Route as CommunitiesSlugRouteImport } from './routes/communities.$slug'
 import { Route as AdminRegistrationsRouteImport } from './routes/admin.registrations'
 import { Route as AdminHackathonsRouteImport } from './routes/admin.hackathons'
 import { Route as AdminEventsRouteImport } from './routes/admin.events'
+import { Route as AdminCouponsRouteImport } from './routes/admin.coupons'
 import { Route as AdminContactsRouteImport } from './routes/admin.contacts'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
@@ -234,6 +235,11 @@ const AdminEventsRoute = AdminEventsRouteImport.update({
   path: '/events',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCouponsRoute = AdminCouponsRouteImport.update({
+  id: '/coupons',
+  path: '/coupons',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminContactsRoute = AdminContactsRouteImport.update({
   id: '/contacts',
   path: '/contacts',
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/contacts': typeof AdminContactsRoute
+  '/admin/coupons': typeof AdminCouponsRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/hackathons': typeof AdminHackathonsRouteWithChildren
   '/admin/registrations': typeof AdminRegistrationsRoute
@@ -385,6 +392,7 @@ export interface FileRoutesByTo {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/contacts': typeof AdminContactsRoute
+  '/admin/coupons': typeof AdminCouponsRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/hackathons': typeof AdminHackathonsRouteWithChildren
   '/admin/registrations': typeof AdminRegistrationsRoute
@@ -437,6 +445,7 @@ export interface FileRoutesById {
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/contacts': typeof AdminContactsRoute
+  '/admin/coupons': typeof AdminCouponsRoute
   '/admin/events': typeof AdminEventsRoute
   '/admin/hackathons': typeof AdminHackathonsRouteWithChildren
   '/admin/registrations': typeof AdminRegistrationsRoute
@@ -490,6 +499,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/applications'
     | '/admin/contacts'
+    | '/admin/coupons'
     | '/admin/events'
     | '/admin/hackathons'
     | '/admin/registrations'
@@ -537,6 +547,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/applications'
     | '/admin/contacts'
+    | '/admin/coupons'
     | '/admin/events'
     | '/admin/hackathons'
     | '/admin/registrations'
@@ -588,6 +599,7 @@ export interface FileRouteTypes {
     | '/admin/analytics'
     | '/admin/applications'
     | '/admin/contacts'
+    | '/admin/coupons'
     | '/admin/events'
     | '/admin/hackathons'
     | '/admin/registrations'
@@ -886,6 +898,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminEventsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/coupons': {
+      id: '/admin/coupons'
+      path: '/coupons'
+      fullPath: '/admin/coupons'
+      preLoaderRoute: typeof AdminCouponsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/contacts': {
       id: '/admin/contacts'
       path: '/contacts'
@@ -1012,6 +1031,7 @@ interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminApplicationsRoute: typeof AdminApplicationsRoute
   AdminContactsRoute: typeof AdminContactsRoute
+  AdminCouponsRoute: typeof AdminCouponsRoute
   AdminEventsRoute: typeof AdminEventsRoute
   AdminHackathonsRoute: typeof AdminHackathonsRouteWithChildren
   AdminRegistrationsRoute: typeof AdminRegistrationsRoute
@@ -1022,6 +1042,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminApplicationsRoute: AdminApplicationsRoute,
   AdminContactsRoute: AdminContactsRoute,
+  AdminCouponsRoute: AdminCouponsRoute,
   AdminEventsRoute: AdminEventsRoute,
   AdminHackathonsRoute: AdminHackathonsRouteWithChildren,
   AdminRegistrationsRoute: AdminRegistrationsRoute,

@@ -80,38 +80,38 @@ export function SiteHeader() {
           : "border-transparent bg-white/75 backdrop-blur-[6px]",
       )}
     >
-      <div className="page-container flex h-15 items-center justify-between md:h-16">
+      <div className="page-container flex h-[68px] items-center justify-between md:h-[72px]">
         <Link
           to="/"
-          className="group flex min-w-0 items-center gap-2.5"
+          className="group flex min-w-0 items-center gap-3"
           onClick={() => setOpen(false)}
         >
           <BrandMark />
         </Link>
 
-        <nav className="hidden items-center gap-0.5 lg:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {nav.map((n) => (
             <Link
               key={n.label}
               to={n.to}
               hash={n.hash}
-              className="group/nav relative px-3.5 py-2 text-[14px] font-medium text-(--color-text-secondary) transition-colors duration-250 hover:text-foreground lg:px-4 lg:text-[14.5px]"
+              className="group/nav relative px-4 py-2.5 text-[13.5px] font-semibold text-(--color-text-secondary) transition-colors duration-250 hover:text-foreground lg:text-[14px]"
               activeOptions={n.hash ? { exact: true, includeHash: true } : { exact: false }}
               activeProps={{
                 className:
-                    "group/nav relative px-3.5 py-2 text-[14px] font-semibold text-foreground transition-colors duration-250 lg:px-4 lg:text-[14.5px] [&_.nav-underline]:scale-x-100",
+                    "group/nav relative px-4 py-2.5 text-[13.5px] font-semibold text-foreground transition-colors duration-250 lg:text-[14px] [&_.nav-underline]:scale-x-100",
               }}
             >
               {n.label}
               <span
-                className="nav-underline pointer-events-none absolute inset-x-3.5 bottom-1 h-px origin-left scale-x-0 bg-brand-accent transition-transform duration-300 ease-out group-hover/nav:scale-x-100 lg:inset-x-4"
+                className="nav-underline pointer-events-none absolute inset-x-4 bottom-1 h-0.5 origin-left scale-x-0 rounded-full bg-brand-accent transition-transform duration-300 ease-out group-hover/nav:scale-x-100"
                 aria-hidden
               />
             </Link>
           ))}
           <Link
             to="/host"
-            className="btn-primary ml-3 gap-1.5 min-h-9! px-4! text-[12.5px]!"
+            className="btn-primary ml-4 !min-h-10 !rounded-full !gap-2.5 px-5! text-[12.5px]! font-semibold!"
           >
             <CalendarPlus className="size-3.5" strokeWidth={1.75} aria-hidden />
             Host an Event

@@ -18,6 +18,7 @@ import {
   Users,
   X,
   Trophy,
+  TicketPercent,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -34,7 +35,8 @@ type NavItem = {
     | "/admin/analytics"
     | "/admin/hackathons"
     | "/admin/applications"
-    | "/admin/contacts";
+    | "/admin/contacts"
+    | "/admin/coupons";
   label: string;
   icon: LucideIcon;
 };
@@ -92,6 +94,7 @@ function AdminLayout() {
     if (!isPlatform) return [{ label: "Manage", items: events }];
     return [
       { label: "Events", items: events },
+      { label: "Commerce", items: [{ to: "/admin/coupons", label: "Coupons", icon: TicketPercent }] },
       {
         label: "Programs",
         items: [{ to: "/admin/hackathons", label: "Hackathons", icon: Trophy }],

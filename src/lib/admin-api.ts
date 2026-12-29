@@ -23,6 +23,16 @@ async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export type AdminCoupon = { _id?: string; code: string; discountType: "percentage" | "fixed"; discountValue: number; eventSlugs: string[]; usageLimit: number; usageCount: number; expiresAt?: string | null; active: boolean };
+export async function fetchAdminCoupons() { return adminFetch<AdminCoupon[]>("/api/admin/coupons"); }
+export type CouponRedemption = { _id: string; name: string; event: { title: string }; payment: { paidAt?: string } };
+export function fetchCouponRedemptions(id: string) {
+  return adminFetch<CouponRedemption[]>(`/api/admin/coupons/${id}/redemptions`);
+}
+export async function createAdminCoupon(coupon: AdminCoupon) { return adminFetch<AdminCoupon>("/api/admin/coupons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(coupon) }); }
+export async function updateAdminCoupon(id: string, coupon: Partial<AdminCoupon>) { return adminFetch<AdminCoupon>(`/api/admin/coupons/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(coupon) }); }
+export async function deleteAdminCoupon(id: string) { return adminFetch<{ ok: boolean }>(`/api/admin/coupons/${id}`, { method: "DELETE" }); }
+
 export async function adminLogin(email: string, password: string) {
   const res = await fetch(`${API_BASE}/api/admin/auth/login`, {
     method: "POST",
@@ -254,6 +264,7 @@ export type AdminPaymentConfig = {
   amountInr?: number;
   currency?: string;
   methods?: AdminPaymentMethod[];
+  tickets?: Array<{ id: string; label: string; amountInr: number; memberCount: number }>;
 };
 
 export type ReminderSendResult = {

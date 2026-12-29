@@ -215,7 +215,7 @@ function HeroSection({ event }: { event: Meetup | null }) {
         }}
       />
 
-      <div className="page-container relative grid items-center gap-7 py-9 md:gap-8 md:py-11 lg:grid-cols-12 lg:gap-10 lg:py-12">
+      <div className="page-container relative grid min-h-[calc(100svh-68px)] items-center gap-7 py-10 md:min-h-[calc(100svh-72px)] md:gap-8 md:py-12 lg:grid-cols-12 lg:gap-10 lg:py-14">
         <div className="lg:col-span-6">
           <p className="hero-reveal inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-white/80 px-3 py-1 text-[12px] font-medium text-[var(--color-text-secondary)] shadow-[var(--shadow-small)] backdrop-blur-sm">
             <Megaphone className="size-3.5 text-[var(--brand-accent)]" />

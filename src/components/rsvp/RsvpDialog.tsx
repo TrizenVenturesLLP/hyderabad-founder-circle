@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { meetupMapsUrl, meetupDateLabel, isMeetupDateConfirmed, type Meetup } from "@/lib/events";
 import { getEventRoles } from "@/lib/event-page-content";
 import { trackFunnel } from "@/lib/analytics";
-import { downloadEventIcs, googleCalendarUrl } from "@/lib/event-calendar";
+import { googleCalendarUrl } from "@/lib/event-calendar";
 import {
   HEARD_ABOUT_OTHER_LABEL,
   getHeardAboutEventOptions,
@@ -32,6 +32,7 @@ import {
   createPaymentOrder,
   eventFeeInr,
   fetchPaymentConfig,
+  quoteCoupon,
   REGISTRATION_FEE_INR,
   submitManualPaymentRegistration,
   uploadPaymentProof,
@@ -312,6 +313,7 @@ export function RsvpDialog() {
   );
   const [manualProvider, setManualProvider] = useState("");
   const [ticketId, setTicketId] = useState("");
+  const [couponCode, setCouponCode] = useState("");
   const [paymentProof, setPaymentProof] = useState("");
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
   const [paymentProofName, setPaymentProofName] = useState("");
@@ -320,6 +322,7 @@ export function RsvpDialog() {
     paymentConfig?.tickets?.length
       ? paymentConfig.tickets
       : event.payment?.tickets ?? [];
+  const isCasaGoa = event.slug === "casa-goa-new-year-rooftop-experience-2026";
   const isMinimalRsvp =
     paymentConfig?.formMode === "minimal" ||
     event.slug === "band-explorers-vybe" ||
@@ -327,11 +330,16 @@ export function RsvpDialog() {
   const isJamRsvp = event.category === "jam";
   const selectedTicket =
     tickets.find((ticket) => ticket.id === ticketId) || tickets[0] || null;
-  const feeInr =
+  const needsGuest = !isCasaGoa && (selectedTicket?.memberCount || 1) > 1;
+  const [quote, setQuote] = useState<{ key: string; discountInr: number; totalInr: number } | null>(null);
+  const quoteKey = JSON.stringify([event.slug, selectedTicket?.id, couponCode.trim()]);
+  const applied = quote?.key === quoteKey ? quote : null;
+  const subtotal =
     selectedTicket?.amountInr ||
     paymentConfig?.amountInr ||
     eventFeeInr(event) ||
     REGISTRATION_FEE_INR;
+  const feeInr = applied?.totalInr ?? subtotal;
   const isManualCheckout =
     paymentConfig?.checkoutMode === "manual" ||
     (paymentConfig?.hasManualMethods && !paymentConfig?.hasRazorpay);
@@ -541,6 +549,8 @@ export function RsvpDialog() {
     setSubmitting(false);
     setPaymentMethod("upi");
     setTicketId("");
+    setCouponCode("");
+    setQuote(null);
     setPaymentProof("");
     setPaymentProofFile(null);
     setPaymentProofName("");
@@ -569,7 +579,7 @@ export function RsvpDialog() {
 
     if (isMinimalRsvp) {
       const guests =
-        (selectedTicket?.memberCount || 1) > 1
+        needsGuest
           ? [
               {
                 name: form.guestName.trim(),
@@ -734,7 +744,7 @@ export function RsvpDialog() {
       if (!selectedTicket) {
         next.company = "Please select a ticket option.";
       }
-      if ((selectedTicket?.memberCount || 1) > 1) {
+      if (needsGuest) {
         if (!form.guestName.trim()) {
           next.guestName = "Please enter the second member's name.";
         }
@@ -893,7 +903,8 @@ export function RsvpDialog() {
     setSubmitting(true);
     toast.dismiss();
     try {
-      const payload = buildRsvpPayload();
+      if (!isManualCheckout && couponCode.trim() && !applied) throw new Error("Apply your coupon or clear the code before paying.");
+      const payload = { ...buildRsvpPayload(), ticketId: selectedTicket?.id, couponCode: !isManualCheckout && applied ? couponCode.trim() : undefined };
 
       if (isManualCheckout) {
         if (!proofFile) {
@@ -1171,8 +1182,10 @@ export function RsvpDialog() {
                         <p className="mt-1 text-sm text-muted-foreground">
                           {isJamRsvp
                             ? "Enter your name and mobile number. Email is optional."
+                            : isCasaGoa
+                            ? "Enter your details, select your preferred pass and complete payment to confirm your booking."
                             : isMinimalRsvp
-                            ? "Enter your details, choose 1 or 2 members, then complete payment."
+                            ? "Choose your pass, enter your details and complete payment to secure your place."
                             : "Tell us a bit about yourself to continue."}
                         </p>
                       </div>
@@ -1296,7 +1309,7 @@ export function RsvpDialog() {
                           </div>
                         </Field>
 
-                        {(selectedTicket?.memberCount || 1) > 1 ? (
+                        {needsGuest ? (
                           <div className="space-y-4 border border-[var(--color-border)] bg-[var(--color-background-alt)] p-4">
                             <div>
                               <p className="text-sm font-medium text-foreground">
@@ -1838,6 +1851,16 @@ export function RsvpDialog() {
 
                   {panelStep === 3 ? (
                     <section className="space-y-5">
+                      {!isManualCheckout && <div className="rounded-xl border p-4">
+                        <label htmlFor="checkout-coupon" className="text-sm font-medium">Coupon code (optional)</label>
+                        <div className="mt-2 flex gap-2"><input id="checkout-coupon" className={fieldClass} value={couponCode} maxLength={40} onChange={e => {setCouponCode(e.target.value.toUpperCase()); setQuote(null);}} />
+                        <button type="button" className="btn-secondary" disabled={!couponCode.trim()} onClick={async () => {
+                          if (applied) { setCouponCode(""); setQuote(null); return; }
+                          try { setQuote({ ...await quoteCoupon(event.slug, selectedTicket?.id, couponCode.trim()), key: quoteKey }); }
+                          catch (error) { setQuote(null); toast.error(error instanceof Error ? error.message : "Could not apply coupon."); }
+                        }}>{applied ? "Remove" : "Apply"}</button></div>
+                        {applied && <p role="status" className="mt-2 text-sm">Discount ₹{applied.discountInr} · Pay ₹{feeInr}</p>}
+                      </div>}
                       <div>
                         <h3 className="text-base font-medium text-foreground">
                           {isManualCheckout
@@ -2171,13 +2194,14 @@ export function RsvpDialog() {
                             : "Event Pass × 1"}
                         </span>
                         <span className="font-medium text-foreground">
-                          ₹{feeInr}
+                          ₹{subtotal}
                         </span>
                       </div>
+                      {applied && <div className="flex justify-between text-emerald-700"><span>{couponCode} discount</span><span>−₹{applied.discountInr}</span></div>}
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-muted-foreground">Sub total</span>
                         <span className="font-medium text-foreground">
-                          ₹{feeInr}
+                          ₹{subtotal}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
@@ -2291,9 +2315,9 @@ export function RsvpDialog() {
                       </li>
                     </ul>
                     <p className="mt-auto pt-10 text-xs text-muted-foreground">
-                      ₹{feeInr} registration ·{" "}
+                      {isCasaGoa ? "Passes from ₹3,999 · Limited to 70 guests · New Year's Eve celebration" : <>₹{feeInr} registration ·{" "}
                       {typeof event.seats === "number" ? `${event.seats} seats` : "Limited seats"}
-                      {isMinimalRsvp ? " · Live music evening" : " · No pitching"}
+                      {isMinimalRsvp ? " · Live music evening" : " · No pitching"}</>}
                     </p>
                   </>
                 )}
@@ -2592,14 +2616,6 @@ function SuccessView({
             <CalendarDays className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={1.75} />
             Add to Google Calendar
           </a>
-          <button
-            type="button"
-            onClick={() => downloadEventIcs(event)}
-            className={cn(btnSecondaryClass, "w-full gap-2 px-3.5 text-[13px] sm:px-4 sm:text-sm")}
-          >
-            <CalendarDays className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" strokeWidth={1.75} />
-            Download .ics
-          </button>
         </>
       ) : null}
     </div>

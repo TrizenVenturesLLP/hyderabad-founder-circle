@@ -128,6 +128,7 @@ const emptyForm = (): AdminEvent => ({
     amountInr: 99,
     currency: "INR",
     methods: [emptyPaymentMethod("razorpay")],
+    tickets: [],
   },
 });
 
@@ -197,6 +198,9 @@ function AdminEventsPage() {
         enabled: item.payment?.enabled !== false,
         amountInr: item.payment?.amountInr ?? 99,
         currency: item.payment?.currency || "INR",
+        tickets: item.payment?.tickets?.length
+          ? item.payment.tickets.map((ticket) => ({ ...ticket }))
+          : [],
         methods: item.payment?.methods?.length
           ? item.payment.methods.map((m) => ({
               ...emptyPaymentMethod(m.type),
@@ -1086,6 +1090,34 @@ function EventEditorModal({
                       className="field"
                     />
                   </Field>
+                </div>
+
+                <div className="space-y-3 border-t border-[var(--color-border)] pt-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">Ticket prices</p>
+                      <p className="text-[12px] text-[var(--color-text-muted)]">Add every pass available for this event.</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-9! gap-1.5 px-3! text-xs!"
+                      onClick={() => updatePaymentField("tickets", [...(form.payment?.tickets || []), { id: `ticket-${Date.now()}`, label: "New ticket", amountInr: 0, memberCount: 1 }])}
+                    >
+                      <Plus className="size-3.5" /> Add ticket
+                    </button>
+                  </div>
+                  {(form.payment?.tickets || []).length > 0 ? (
+                    <div className="space-y-2">
+                      {(form.payment?.tickets || []).map((ticket, index) => (
+                        <div key={ticket.id} className="grid gap-2 rounded-lg border border-[var(--color-border)] p-3 sm:grid-cols-[1fr_1fr_120px_auto]">
+                          <input className="field" value={ticket.label} placeholder="Ticket name" onChange={(e) => updatePaymentField("tickets", (form.payment?.tickets || []).map((t, i) => i === index ? { ...t, label: e.target.value } : t))} />
+                          <input className="field" value={ticket.id} placeholder="Ticket ID" onChange={(e) => updatePaymentField("tickets", (form.payment?.tickets || []).map((t, i) => i === index ? { ...t, id: e.target.value.toLowerCase().replace(/\s+/g, "-") } : t))} />
+                          <input className="field" type="number" min={0} value={ticket.amountInr} placeholder="Amount" onChange={(e) => updatePaymentField("tickets", (form.payment?.tickets || []).map((t, i) => i === index ? { ...t, amountInr: Number(e.target.value) || 0 } : t))} />
+                          <button type="button" className="text-sm text-red-600" onClick={() => updatePaymentField("tickets", (form.payment?.tickets || []).filter((_, i) => i !== index))}>Remove</button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <p className="text-xs text-[var(--color-text-muted)]">No ticket options added yet.</p>}
                 </div>
 
                 <div className="flex items-center justify-between gap-3">

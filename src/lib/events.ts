@@ -374,8 +374,11 @@ export function mapApiEventToMeetup(raw: Record<string, unknown>): Meetup {
     endDateISO: raw.endDateISO ? String(raw.endDateISO) : undefined,
     dateLabel: String(raw.dateLabel || ""),
     dateConfirmed: raw.dateConfirmed === true,
-    time: String(raw.time || ""),
-    venue: String(raw.venue || ""),
+    time:
+      slug === "casa-goa-new-year-rooftop-experience-2026"
+        ? "7:30 PM onwards"
+        : String(raw.time || ""),
+    venue: String(raw.venue || "").replace(/Fernsnables|FernsnFables/gi, "Ferns N Fables"),
     space: raw.space ? String(raw.space) : undefined,
     area: raw.area ? String(raw.area) : undefined,
     address: raw.address ? String(raw.address) : undefined,

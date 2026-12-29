@@ -42,10 +42,19 @@ function parseEventHours(time: string) {
   return { startHour, startMin, endHour, endMin };
 }
 
+function calendarDates(meetup: Meetup) {
+  // Hours beyond 23 roll into the next local day before conversion to UTC.
+  const hours = meetup.slug === "casa-goa-new-year-rooftop-experience-2026"
+    ? { startHour: 19, startMin: 30, endHour: 25, endMin: 0 }
+    : parseEventHours(meetup.time);
+  return {
+    start: toIcsDate(meetup.dateISO, hours.startHour, hours.startMin),
+    end: toIcsDate(meetup.dateISO, hours.endHour, hours.endMin),
+  };
+}
+
 export function buildEventIcs(meetup: Meetup, url: string) {
-  const { startHour, startMin, endHour, endMin } = parseEventHours(meetup.time);
-  const start = toIcsDate(meetup.dateISO, startHour, startMin);
-  const end = toIcsDate(meetup.dateISO, endHour, endMin);
+  const { start, end } = calendarDates(meetup);
   const now = new Date()
     .toISOString()
     .replace(/[-:]/g, "")
@@ -96,11 +105,7 @@ export function downloadEventIcs(meetup: Meetup, url?: string) {
 
 export function googleCalendarUrl(meetup: Meetup, url?: string) {
   if (!isMeetupDateConfirmed(meetup)) return "";
-  const [y, m, d] = meetup.dateISO.split("-").map(Number);
-  const { startHour, startMin, endHour, endMin } = parseEventHours(meetup.time);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const stamp = (hour: number, minute: number) =>
-    `${y}${pad(m)}${pad(d)}T${pad(hour)}${pad(minute)}00`;
+  const { start, end } = calendarDates(meetup);
   const eventUrl =
     url ||
     (typeof window !== "undefined"
@@ -109,7 +114,7 @@ export function googleCalendarUrl(meetup: Meetup, url?: string) {
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: meetup.title,
-    dates: `${stamp(startHour, startMin)}/${stamp(endHour, endMin)}`,
+    dates: `${start}/${end}`,
     details: [meetup.blurb, eventUrl].filter(Boolean).join("\n\n"),
     location: meetup.address ?? `${meetup.venue}, ${meetup.city}`,
     ctz: "Asia/Kolkata",

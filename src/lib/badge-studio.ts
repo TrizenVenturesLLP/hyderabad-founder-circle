@@ -288,7 +288,7 @@ export function drawBadge(input: BadgeDrawInput) {
     nameY += 72;
   }
 
-  // Footer bar — left: HFN + Trizen logo/text · right: weekday + date
+  // Footer bar — left: Trizen logo/text · right: weekday + date
   const footerH = 140;
   ctx.fillStyle = "#1a1235";
   ctx.fillRect(0, BADGE_HEIGHT - footerH, BADGE_WIDTH, footerH);
@@ -298,11 +298,7 @@ export function drawBadge(input: BadgeDrawInput) {
 
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = "700 28px system-ui, sans-serif";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText("Hyderabad Founders Network", leftX, footerMidY - 28);
-
-  const brandY = footerMidY + 22;
+  const brandY = footerMidY;
   let brandTextX = leftX;
   if (logo) {
     const lw =

@@ -6,6 +6,16 @@ const API_BASE =
 
 export const REGISTRATION_FEE_INR = 99;
 
+export async function quoteCoupon(eventSlug: string, ticketId: string | undefined, couponCode: string) {
+  const response = await fetch(`${API_BASE}/api/payments/coupon-quote`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ eventSlug, ticketId, couponCode }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Could not apply coupon.");
+  return data as { discountInr: number; totalInr: number };
+}
+
 export function eventFeeInr(event?: { payment?: { amountInr?: number } } | null) {
   const amount = Number(event?.payment?.amountInr);
   return Number.isFinite(amount) && amount > 0 ? amount : REGISTRATION_FEE_INR;
@@ -138,6 +148,7 @@ export type RsvpPayload = {
   > & {
     mapsUrl?: string;
   };
+  couponCode?: string;
 };
 
 export type PaymentMethod = "upi" | "card" | "netbanking" | "wallet";

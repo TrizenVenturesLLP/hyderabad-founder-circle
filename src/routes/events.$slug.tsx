@@ -580,12 +580,12 @@ function SpeakerCard({ speaker }: { speaker: EventSpeaker }) {
   );
 }
 
-function EventStatusBadge({ completed, open }: { completed: boolean; open: boolean }) {
+function EventStatusBadge({ completed, open, openLabel = "Open for RSVP" }: { completed: boolean; open: boolean; openLabel?: string }) {
   if (open) {
     return (
       <span className="inline-flex items-center gap-1.5 bg-[var(--brand-accent)] px-2.5 py-1 text-[10px] font-semibold tracking-[0.05em] text-white">
         <Ticket className="size-3" strokeWidth={2} aria-hidden />
-        Open for RSVP
+        {openLabel}
       </span>
     );
   }
@@ -791,6 +791,7 @@ function EventDetail() {
   const completed = isMeetupCompleted(meetup);
   const eventGallery = eventGalleries[meetup.slug] ?? defaultEventGallery;
   const open = isRsvpOpen(meetup);
+  const displayTime = isCasaGoEvent ? "7:30 PM – 1:00 AM (1 January)" : meetup.time;
   const [selectedTicketId, setSelectedTicketId] = useState<string | undefined>(
     meetup.payment?.tickets?.[0]?.id,
   );
@@ -856,7 +857,7 @@ function EventDetail() {
                   {heroContent.subtitle}
                 </p>
                 <p className="hero-reveal hero-reveal-delay-2 mt-4 max-w-lg text-[14px] leading-snug text-white/90 md:text-[15px]">
-                  {meetupDateLabel(meetup)} · {meetup.time} · {meetupVenueLine(meetup)}
+                  {meetupDateLabel(meetup)} · {displayTime} · {meetupVenueLine(meetup)}
                 </p>
                 <p className="hero-reveal hero-reveal-delay-2 mt-2 text-[15px] font-semibold tracking-wide text-white md:text-[16px]">
                   {heroContent.tagline}
@@ -889,7 +890,7 @@ function EventDetail() {
                   {meetup.title}
                 </h1>
                 <p className="hero-reveal hero-reveal-delay-2 mt-3 max-w-lg text-[14px] leading-snug text-white/80 md:text-[15px]">
-                  {meetupDateLabel(meetup)} · {meetup.time} · {meetupVenueLine(meetup)}
+                  {meetupDateLabel(meetup)} · {displayTime} · {meetupVenueLine(meetup)}
                 </p>
               </>
             )}
@@ -899,7 +900,7 @@ function EventDetail() {
                 {open
                   ? heroContent
                     ? "Register Now"
-                    : "Book your spot"
+                    : isCasaGoEvent ? "Book Your Pass" : "Book your spot"
                   : completed
                     ? "Event completed"
                     : "Coming soon"}
@@ -947,9 +948,9 @@ function EventDetail() {
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <EventStatusBadge completed={completed} open={open} />
+                    <EventStatusBadge completed={completed} open={open} openLabel={isCasaGoEvent ? "Bookings Open" : undefined} />
                     <span className="text-[13px] text-[var(--color-text-secondary)]">
-                      {meetup.city} · {seatsLabel} seats
+                      {meetup.city} · {isCasaGoEvent ? "Limited to 70 Guests" : `${seatsLabel} seats`}
                     </span>
                   </div>
                   <EventShareBar meetup={meetup} orientation="horizontal" />
@@ -967,11 +968,11 @@ function EventDetail() {
                       value: meetupDateLabel(meetup),
                       icon: Calendar,
                     },
-                    { label: "Time", value: meetup.time, icon: Clock },
+                    { label: "Time", value: displayTime, icon: Clock },
                     { label: "Venue", value: meetup.venue, icon: MapPin },
                     {
-                      label: "Fee",
-                      value: `₹${eventFeeInr(meetup)}`,
+                      label: isCasaGoEvent ? "Individual passes from" : "Fee",
+                      value: `₹${eventFeeInr(meetup).toLocaleString("en-IN")}`,
                       icon: Ticket,
                     },
                   ].map(({ label, value, icon: Icon }) => (
@@ -1005,6 +1006,11 @@ function EventDetail() {
                     </p>
                   </div>
                   <ul className="grid gap-3 border-l-2 border-[var(--brand-accent)]/25 pl-4 text-[13px] leading-relaxed text-[var(--color-text-secondary)]">
+                    {isCasaGoEvent ? <>
+                      <li><strong className="font-semibold text-foreground">Live Music &amp; DJ Night</strong> — Enjoy live performances and dance your way into 2027.</li>
+                      <li><strong className="font-semibold text-foreground">Unlimited Food &amp; Drinks</strong> — Enjoy the food and beverages included with your pass.</li>
+                      <li><strong className="font-semibold text-foreground">Midnight Celebration</strong> — Welcome the new year with a countdown and exciting lucky draw.</li>
+                    </> : <>
                     <li>
                       <strong className="font-semibold text-foreground">Meet peers</strong> who are
                       building, learning, and shipping in Hyderabad.
@@ -1017,6 +1023,7 @@ function EventDetail() {
                       <strong className="font-semibold text-foreground">Leave with connections</strong>
                       that continue beyond the room.
                     </li>
+                    </>}
                   </ul>
                 </div>
               </section>
@@ -1078,7 +1085,7 @@ function EventDetail() {
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-[var(--color-text-muted)]">Time</dt>
-                    <dd className="text-right font-medium text-foreground">{meetup.time}</dd>
+                    <dd className="text-right font-medium text-foreground">{displayTime}</dd>
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-[var(--color-text-muted)]">Venue</dt>
@@ -1089,7 +1096,7 @@ function EventDetail() {
                   <div className="flex justify-between gap-3">
                     <dt className="text-[var(--color-text-muted)]">From</dt>
                     <dd className="text-right font-medium text-foreground">
-                      ₹{eventFeeInr(meetup)}
+                      ₹{eventFeeInr(meetup).toLocaleString("en-IN")}
                     </dd>
                   </div>
                 </dl>
@@ -1098,7 +1105,7 @@ function EventDetail() {
                   className="btn-primary mt-5 w-full justify-center gap-1.5"
                 >
                   <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
-                  {open ? "Register Now" : completed ? "Event completed" : "Coming soon"}
+                  {open ? (isCasaGoEvent ? "Book Now" : "Register Now") : completed ? "Event completed" : "Coming soon"}
                 </RsvpButton>
                 {isMeetupDateConfirmed(meetup) ? (
                   <a
@@ -1628,7 +1635,7 @@ function EventDetail() {
       ) : null}
 
       {completed ? (
-        <TrizenProductsSection />
+        !isCasaGoEvent ? <TrizenProductsSection /> : null
       ) : (
         <>
           <section
@@ -1640,10 +1647,10 @@ function EventDetail() {
               <div className={cn("reveal-left lg:col-span-5", faqReveal.inView && "is-visible")}>
                 <SectionLabel>Registration</SectionLabel>
                 <h2 className="mt-2.5 font-display text-[clamp(1.4rem,2.4vw,1.75rem)] leading-[1.12] tracking-[-0.03em] text-foreground">
-                  Reserve your seat
+                  {isCasaGoEvent ? "Choose Your Pass" : "Reserve your seat"}
                 </h2>
                 <p className="mt-2.5 max-w-[34ch] text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
-                  ₹{eventFeeInr(meetup)} · {seatsLabel} seats. Confirmation, venue notes, and the
+                  ₹{eventFeeInr(meetup).toLocaleString("en-IN")} · {isCasaGoEvent ? "Limited to 70 Guests" : `${seatsLabel} seats`}. Confirmation, venue notes, and the
                   WhatsApp link land in your inbox after you register.
                 </p>
 
@@ -1682,7 +1689,7 @@ function EventDetail() {
                 <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-[var(--color-border)] pt-4">
                   {[
                     { label: "Date", value: meetupDateLabel(meetup) },
-                    { label: "Time", value: meetup.time },
+                    { label: "Time", value: displayTime },
                     { label: "Venue", value: meetup.venue },
                     { label: "Fee", value: `₹${(selectedTicket?.amountInr ?? eventFeeInr(meetup)).toLocaleString("en-IN")}` },
                   ].map((row) => (
@@ -1707,7 +1714,7 @@ function EventDetail() {
                     )}
                   >
                     <CalendarCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
-                    {open ? "Register Now" : completed ? "Event completed" : "Coming soon"}
+                    {open ? (isCasaGoEvent ? "Book Now" : "Register Now") : completed ? "Event completed" : "Coming soon"}
                   </RsvpButton>
                   {!open && !completed ? (
                     <p className="text-[13px] text-[var(--color-text-muted)]">
@@ -1748,7 +1755,7 @@ function EventDetail() {
             </div>
           </section>
 
-          <TrizenProductsSection />
+          {!isCasaGoEvent ? <TrizenProductsSection /> : null}
 
           <section
             ref={ctaReveal.ref}
@@ -1771,19 +1778,27 @@ function EventDetail() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <a
-                  href={links.community}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn-primary gap-2"
-                >
-                  <WhatsAppIcon className="size-4" />
-                  Join Community
-                </a>
-                <Link to="/events" className="btn-secondary gap-1.5">
-                  Upcoming Events
-                  <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-                </Link>
+                {isCasaGoEvent ? (
+                  <RsvpButton event={meetup} className="btn-primary gap-2">
+                    <Ticket className="size-4" strokeWidth={1.75} />
+                    Book Your Pass
+                  </RsvpButton>
+                ) : (
+                  <a href={links.community} target="_blank" rel="noopener noreferrer" className="btn-primary gap-2">
+                    <Ticket className="size-4" strokeWidth={1.75} />
+                    Join Community
+                  </a>
+                )}
+                {isCasaGoEvent ? (
+                  <a href={`https://wa.me/?text=${encodeURIComponent(`${meetup.title} https://community.trizenventures.com/events/${meetup.slug}`)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary gap-1.5">
+                    Share with Friends
+                  </a>
+                ) : (
+                  <Link to="/events" className="btn-secondary gap-1.5">
+                    Upcoming Events
+                    <ArrowUpRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+                  </Link>
+                )}
               </div>
             </div>
           </section>
@@ -1795,12 +1810,12 @@ function EventDetail() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium text-foreground">{meetup.title}</p>
               <p className="truncate text-[12px] text-[var(--color-text-secondary)]">
-                ₹{eventFeeInr(meetup)} · {meetupDateLabel(meetup)}
+                ₹{eventFeeInr(meetup).toLocaleString("en-IN")} · {meetupDateLabel(meetup)}
               </p>
             </div>
             <RsvpButton event={meetup} className="btn-primary shrink-0 gap-1.5 px-4">
               <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
-              {open ? "Register" : completed ? "Done" : "Soon"}
+              {open ? (isCasaGoEvent ? "Book Now" : "Register") : completed ? "Done" : "Soon"}
             </RsvpButton>
           </div>
         </div>

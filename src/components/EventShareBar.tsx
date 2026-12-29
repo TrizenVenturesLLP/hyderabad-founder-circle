@@ -55,7 +55,7 @@ export function EventShareBar({
   const share = [
     {
       label: "WhatsApp",
-      href: links.community,
+      href: `https://wa.me/?text=${encodeURIComponent(`${meetup.title} — ${url}`)}`,
       Icon: WhatsAppIcon,
     },
     {
