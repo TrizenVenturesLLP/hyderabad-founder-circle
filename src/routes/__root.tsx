@@ -215,7 +215,12 @@ function RootComponent() {
         <main id="main-content" className="min-w-0 flex-1">
           <Outlet />
         </main>
-        {!isBookingPage ? <SiteFooter communityDesign={communityDesign} /> : null}
+        {!isBookingPage ? (
+          <SiteFooter
+            communityDesign={communityDesign}
+            showCommunityCta={pathname !== "/about" && pathname !== "/about/"}
+          />
+        ) : null}
       </div>
       <Toaster />
     </>

@@ -262,20 +262,28 @@ function CommunityFooterWordmark() {
   );
 }
 
-export function SiteFooter({ communityDesign = false }: { communityDesign?: boolean }) {
+export function SiteFooter({
+  communityDesign = false,
+  showCommunityCta = true,
+}: {
+  communityDesign?: boolean;
+  showCommunityCta?: boolean;
+}) {
   if (communityDesign) {
     return (
       <footer className="community-footer">
         <div className="community-footer-watermark" aria-hidden="true">
           <BrandLogo className="size-full" />
         </div>
-        <div className="community-footer-cta">
-          <div>
-            <strong>Make room for something memorable.</strong>
-            <p>Find your next meetup, workshop, or night out in Hyderabad.</p>
+        {showCommunityCta ? (
+          <div className="community-footer-cta">
+            <div>
+              <strong>Make room for something memorable.</strong>
+              <p>Find your next meetup, workshop, or night out in Hyderabad.</p>
+            </div>
+            <Link to="/events">Explore events ↗</Link>
           </div>
-          <Link to="/events">Explore events ↗</Link>
-        </div>
+        ) : null}
         <div className="community-footer-inner">
           <div className="community-footer-brand">
             <p className="community-footer-description">
