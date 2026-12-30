@@ -154,9 +154,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
                 name: "Trizen Community",
                 alternateName: "Trizen",
                 url: siteUrl,
+                description:
+                  "Trizen Community helps people find and host local events in Hyderabad, India.",
                 logo: {
                   "@type": "ImageObject",
                   url: `${siteUrl}/favicon.png`,
+                },
+                image: {
+                  "@type": "ImageObject",
+                  url: ogImage,
                 },
                 parentOrganization: {
                   "@type": "Organization",
@@ -178,11 +184,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
                   "@type": "City",
                   name: "Hyderabad",
                 },
+                knowsAbout: [
+                  "Community events",
+                  "Event discovery",
+                  "Event hosting",
+                  "Meetups in Hyderabad",
+                ],
                 contactPoint: {
                   "@type": "ContactPoint",
                   contactType: "customer support",
                   email: links.email,
                   telephone: phone,
+                  url: `${siteUrl}/contact`,
                   areaServed: "IN-TG",
                   availableLanguage: "English",
                 },
@@ -192,6 +205,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
                 "@id": `${siteUrl}/#website`,
                 name: "Trizen Community",
                 url: siteUrl,
+                description:
+                  "Find meetups, workshops, music events, and other community events in Hyderabad.",
                 inLanguage: "en-IN",
                 publisher: {
                   "@id": `${siteUrl}/#organization`,

@@ -357,11 +357,27 @@
   font-size: clamp(16px, 1.5vw, 19px);
   line-height: 1.75;
 }
-.home-answer-section a {
+.home-answer-section > a {
   display: inline-flex;
   margin-top: 16px;
   color: var(--purple);
   font-weight: 700;
+}
+.home-section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 20px;
+}
+.home-section-links a {
+  color: #554f5e;
+  font-size: 14px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.home-section-links a:hover {
+  color: var(--purple);
+  text-decoration: underline;
 }
 .interest-photos {
   display: grid;
@@ -508,6 +524,12 @@
   padding: 18px 0;
   font-size: clamp(15px, 1.2vw, 18px);
   font-weight: 700;
+}
+.discover-faq summary h3 {
+  flex: 1;
+  margin: 0;
+  font: inherit;
+  line-height: inherit;
 }
 .discover-faq summary:after {
   content: "+";

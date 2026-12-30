@@ -149,14 +149,30 @@ function CommunityFooterWordmark() {
       maskContext.clearRect(0, 0, width, height);
       maskContext.fillStyle = "#fff";
       maskContext.textAlign = "center";
-      maskContext.textBaseline = "alphabetic";
       maskContext.font = '850 100px "Bricolage Grotesque", Arial, sans-serif';
-      const measuredWidth = maskContext.measureText("Trizen Community.").width;
+      const mobile = width < 768;
+      const measuredWidth = mobile
+        ? Math.max(
+            maskContext.measureText("Trizen").width,
+            maskContext.measureText("Community.").width,
+          )
+        : maskContext.measureText("Trizen Community.").width;
       if (!measuredWidth) return;
 
-      const fontSize = Math.min(height * 1.28, (width * 0.96 * 100) / measuredWidth);
+      const fontSize = mobile
+        ? Math.min((width * 0.98 * 100) / measuredWidth, height / 2.05)
+        : Math.min(height * 1.28, (width * 0.96 * 100) / measuredWidth);
       maskContext.font = `850 ${fontSize}px "Bricolage Grotesque", Arial, sans-serif`;
-      maskContext.fillText("Trizen Community.", width / 2, height * 0.94);
+      if (mobile) {
+        maskContext.textBaseline = "middle";
+        const lineGap = fontSize * 1.08;
+        const firstLineY = (height - lineGap) / 2;
+        maskContext.fillText("Trizen", width / 2, firstLineY);
+        maskContext.fillText("Community.", width / 2, firstLineY + lineGap);
+      } else {
+        maskContext.textBaseline = "alphabetic";
+        maskContext.fillText("Trizen Community.", width / 2, height * 0.94);
+      }
 
       const image = maskContext.getImageData(0, 0, mask.width, mask.height).data;
       const gap = 6;
@@ -273,7 +289,7 @@ export function SiteFooter({
     return (
       <footer className="community-footer">
         <div className="community-footer-watermark" aria-hidden="true">
-          <BrandLogo className="size-full" />
+          <BrandLogo className="size-full" loading="lazy" />
         </div>
         {showCommunityCta ? (
           <div className="community-footer-cta">
@@ -303,7 +319,7 @@ export function SiteFooter({
           </div>
           {footerGroups.map((group) => (
             <nav aria-label={`Footer ${group.title}`} key={group.title}>
-              <h2>{group.title}</h2>
+              <h2 id={`footer-${group.title.toLowerCase()}`}>{group.title}</h2>
               <ul>
                 {group.links.map(([label, to]) => (
                   <li key={to}>
@@ -324,7 +340,10 @@ export function SiteFooter({
         <div className="grid gap-8 sm:grid-cols-2 sm:gap-8 lg:grid-cols-12 lg:gap-x-8">
           <div className="sm:col-span-2 lg:col-span-4">
             <Link to="/" className="group inline-flex items-center gap-2.5">
-              <BrandLogo className="h-8 w-8 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+              <BrandLogo
+                className="h-8 w-8 shrink-0 transition-transform duration-200 group-hover:scale-105"
+                loading="lazy"
+              />
               <span className="flex min-w-0 flex-col leading-tight">
                 <span
                   className="text-[16px] font-semibold tracking-tight text-[var(--color-text-primary)] transition-colors duration-200 group-hover:text-[var(--brand-accent)] md:text-[17px]"

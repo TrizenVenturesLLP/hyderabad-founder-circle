@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 type BrandLogoProps = {
   className?: string;
   imgClassName?: string;
+  loading?: "eager" | "lazy";
 };
 
-export function BrandLogo({ className, imgClassName }: BrandLogoProps) {
+export function BrandLogo({ className, imgClassName, loading }: BrandLogoProps) {
   return (
     <span
       className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden", className)}
@@ -19,6 +20,7 @@ export function BrandLogo({ className, imgClassName }: BrandLogoProps) {
           alt="Trizen Community"
           width={40}
           height={35}
+          loading={loading}
           decoding="async"
           className={cn("h-full w-full object-contain", imgClassName)}
         />

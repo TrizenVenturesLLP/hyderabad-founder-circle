@@ -143,6 +143,7 @@ export function EventCard({
             </p>
           ) : null}
           <h3
+            id={`event-card-${meetup.slug}`}
             className={cn(
               "mt-1 line-clamp-2 font-display leading-snug tracking-tight text-white",
               compact ? "text-[0.95rem]" : "text-[1.05rem] md:text-[1.12rem]",
