@@ -99,6 +99,14 @@ export const Route = createFileRoute("/")({
                 isPartOf: { "@id": `${siteUrl}/#website` },
                 about: { "@id": `${siteUrl}/#organization` },
                 author: { "@id": `${siteUrl}/#organization` },
+                publisher: { "@id": `${siteUrl}/#organization` },
+                hasPart: { "@id": `${siteUrl}/#home-faq` },
+                keywords: [
+                  "Hyderabad events",
+                  "events in Hyderabad",
+                  "Hyderabad meetups",
+                  "community events",
+                ],
                 primaryImageOfPage: {
                   "@type": "ImageObject",
                   url: `${siteUrl}/og-image.png`,
@@ -184,6 +192,7 @@ function HeroSection() {
                 alt={["Community gathering", "Live music", "Collaborating at a meetup"][i]}
                 width={768}
                 height={512}
+                loading={i === 0 ? "eager" : "lazy"}
                 decoding="async"
               />
             </picture>
@@ -426,6 +435,33 @@ function Home() {
           </div>
         )}
       </section>
+      <section
+        className="discover-wrap discover-section event-definitions"
+        aria-labelledby="home-event-types-title"
+      >
+        <h2 id="home-event-types-title">What kinds of events can I find?</h2>
+        <p>
+          Trizen Community lists events hosted by local groups in Hyderabad. Find sessions for
+          learning, work, music, and social time. Each event has its own page with the time, venue,
+          price, and sign-up steps. Hosts set those details, so check the listing before you go.
+        </p>
+        <dl data-reveal>
+          <div>
+            <dt>Meetup</dt>
+            <dd>A meetup is a casual gathering where people with a shared interest can connect.</dd>
+          </div>
+          <div>
+            <dt>Workshop</dt>
+            <dd>
+              A workshop is a hands-on session where a host teaches a skill or guides an activity.
+            </dd>
+          </div>
+          <div>
+            <dt>Community event</dt>
+            <dd>A community event is a gathering planned by a local group, club, or organizer.</dd>
+          </div>
+        </dl>
+      </section>
       <InterestGallery events={meetups} />
       <section className="discover-wrap discover-section" aria-labelledby="home-organizers-title">
         <div className="discover-heading" data-reveal>
@@ -518,15 +554,32 @@ function Home() {
         </ol>
       </section>
       <section className="discover-wrap host-panel" aria-labelledby="home-host-title" data-reveal>
-        <div>
+        <div className="host-panel-intro">
           <h2 id="home-host-title">Bring your crowd together.</h2>
           <p>Post an event, collect registrations and manage payments with Trizen.</p>
+          <div className="discover-actions">
+            <Link className="discover-button" to="/host">
+              Host an Event ↗
+            </Link>
+            <Link to="/org-login">Organizer Login →</Link>
+          </div>
         </div>
-        <div className="discover-actions">
-          <Link className="discover-button" to="/host">
-            Host an Event ↗
-          </Link>
-          <Link to="/org-login">Organizer Login →</Link>
+        <div className="host-how-to">
+          <h3 id="home-host-how-to-title">How to host a community event</h3>
+          <ol className="discover-steps" aria-labelledby="home-host-how-to-title">
+            <li>
+              <span>01</span>
+              <p>Apply with your organization name and contact details.</p>
+            </li>
+            <li>
+              <span>02</span>
+              <p>Wait for the team to review your request.</p>
+            </li>
+            <li>
+              <span>03</span>
+              <p>After approval, sign in to publish events and manage sign-ups.</p>
+            </li>
+          </ol>
         </div>
       </section>
       <section

@@ -379,6 +379,30 @@
   color: var(--purple);
   text-decoration: underline;
 }
+.event-definitions > p {
+  margin-top: 12px;
+  color: #554f5e;
+}
+.event-definitions dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 26px 0 0;
+}
+.event-definitions dl > div {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.event-definitions dt {
+  font-size: 18px;
+  font-weight: 700;
+}
+.event-definitions dd {
+  max-width: 38ch;
+  margin: 8px 0 0;
+  color: #554f5e;
+  line-height: 1.65;
+}
 .interest-photos {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -499,12 +523,41 @@
 .host-panel h2 {
   font-size: clamp(26px, 2.7vw, 38px);
 }
+.host-panel-intro,
+.host-how-to {
+  flex: 1;
+  min-width: 0;
+}
+.host-panel h3 {
+  font-size: clamp(18px, 2vw, 24px);
+}
 .host-panel .discover-actions {
-  margin: 0;
+  margin-top: 16px;
 }
 .host-panel .discover-button {
   background: #daff76;
   color: #121015;
+}
+.host-how-to .discover-steps {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.host-how-to .discover-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-color: #ffffff40;
+  padding-top: 12px;
+}
+.host-how-to .discover-steps span {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.host-how-to .discover-steps p {
+  margin: 0;
+  color: #e5e0ec;
+  line-height: 1.55;
 }
 .discover-faq {
   padding-bottom: 55px;
@@ -563,6 +616,13 @@
   .interest-photos {
     grid-template-columns: 1fr 1fr;
   }
+  .event-definitions dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .host-panel-intro,
+  .host-how-to {
+    width: 100%;
+  }
   .host-panel {
     align-items: flex-start;
     flex-direction: column;
@@ -577,9 +637,6 @@
   .discover-wrap {
     width: calc(100% - 38px);
   }
-  .discovery-page {
-    padding-bottom: 68px;
-  }
   .photo-note {
     font-size: 4vw;
   }
@@ -591,6 +648,11 @@
     display: block;
     width: 100%;
     height: 100%;
+  }
+}
+@media (max-width: 500px) {
+  .event-definitions dl {
+    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {
