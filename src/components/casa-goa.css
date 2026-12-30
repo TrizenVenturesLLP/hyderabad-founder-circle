@@ -1,0 +1,588 @@
+﻿.casa-event {
+  --brand-accent: #6a0ce2;
+  --brand-accent-soft: #eee6ff;
+  --color-border: #dacfc3;
+  --color-surface: #fff;
+  --color-text-secondary: #554f5e;
+  --casa-terracotta: #953114;
+  color: #241513;
+  background: radial-gradient(ellipse 70% 650px at 63% 345px, #ffdfc8, transparent), #fff9f3;
+  font:
+    400 1rem/1.55 "DM Sans",
+    Arial,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+.casa-wrap {
+  width: min(90%, 1080px);
+  margin: auto;
+  padding: 1px 0 50px;
+}
+.casa-event :where(a, button, input, summary):focus-visible {
+  outline: 3px solid #6a0ce2;
+  outline-offset: 4px;
+}
+.casa-event h1,
+.casa-event h2,
+.casa-event h3 {
+  font-family: "Bricolage Grotesque", Arial, sans-serif;
+  color: inherit;
+}
+.casa-event h1 {
+  font-weight: 850;
+  font-size: clamp(3.5rem, 6.4vw, 5.4rem);
+  letter-spacing: -0.075em;
+  line-height: 0.99;
+  margin: 15px 0 0;
+}
+.casa-event h2 {
+  font-weight: 800;
+  font-size: clamp(2rem, 3.9vw, 3.1rem);
+  line-height: 1.05;
+  letter-spacing: -0.061em;
+  margin: 0;
+}
+.casa-event h2 i,
+.casa-tag,
+.casa-timeline b {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+}
+.casa-event h2 i {
+  color: #6a0ce2;
+}
+.casa-event h3 {
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.casa-event small {
+  display: block;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+}
+.casa-back,
+.casa-host,
+.casa-quick,
+.casa-cost,
+.casa-numbers,
+.casa-mobile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.casa-back {
+  justify-content: space-between;
+  min-height: 70px;
+  padding-bottom: 14px;
+  font-weight: 700;
+}
+.casa-back a,
+.casa-host,
+.casa-quick > a {
+  min-height: 44px;
+  align-content: center;
+}
+.casa-event a:hover:not(.casa-pill) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.casa-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  gap: 5%;
+  align-items: start;
+}
+.casa-poster {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 24px;
+  background: #ffdfc8;
+}
+.casa-host {
+  width: fit-content;
+  margin-top: 14px;
+  font-weight: 700;
+}
+.casa-host img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: white;
+}
+.casa-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: #dafa73;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.casa-tag {
+  font-size: clamp(1.5rem, 2.55vw, 2.125rem);
+  color: var(--casa-terracotta);
+  margin: 6px 0 20px;
+  line-height: 1.17;
+  letter-spacing: -0.035em;
+}
+.casa-fact {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0;
+  line-height: 1.5;
+}
+.casa-fact svg {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.casa-fact strong {
+  font-size: 1.15rem;
+}
+.casa-box,
+.casa-passes {
+  border: 1px solid #e3d1bf;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.86);
+  padding: 22px;
+}
+.casa-box {
+  margin-top: 20px;
+}
+.casa-cost {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: 700;
+}
+.casa-cost b {
+  font-size: 1.35rem;
+}
+.casa-pill,
+.casa-numbers button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #211d26;
+  color: white;
+  font-weight: 700;
+  line-height: 1.25;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+  cursor: pointer;
+}
+.casa-pill.purple,
+.casa-numbers button[aria-pressed="true"] {
+  background: #6a0ce2;
+  color: #fff;
+}
+.casa-pill:hover,
+.casa-numbers button:hover:enabled {
+  transform: translateY(-2px);
+}
+.casa-pill.purple:hover {
+  background: #5510bc;
+}
+.casa-pill:disabled,
+.casa-numbers button:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+}
+.casa-box .casa-pill {
+  width: 100%;
+  margin-top: 14px;
+}
+.casa-quick {
+  margin: 14px 0;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.casa-quick :is(button, a) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.casa-story h2 {
+  font-size: 1.5rem;
+  margin: 22px 0 8px;
+}
+.casa-wrap > section {
+  margin-top: clamp(36px, 4.5vw, 62px);
+}
+.casa-gallery,
+.casa-includes,
+.casa-timeline,
+.casa-prep,
+.casa-venue {
+  display: grid;
+}
+.casa-gallery {
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin: 20px 0 8px;
+}
+.casa-gallery > div {
+  overflow: hidden;
+  border-radius: 18px;
+}
+.casa-gallery img {
+  width: 100%;
+  height: clamp(150px, 21vw, 280px);
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+.casa-gallery img:hover {
+  transform: scale(1.035);
+}
+.casa-event figcaption {
+  font-size: 0.875rem;
+  color: #705950;
+}
+.casa-includes {
+  grid-template-columns: 1fr 1fr;
+  gap: 4%;
+  align-items: center;
+}
+.casa-includes > img {
+  width: 100%;
+  height: clamp(260px, 27vw, 360px);
+  object-fit: cover;
+  border-radius: 24px;
+}
+.casa-includes small {
+  color: var(--casa-terracotta);
+}
+.casa-includes h2 {
+  margin: 10px 0 20px;
+}
+.casa-includes p {
+  margin: 2px 0 12px;
+}
+.casa-timeline {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 24px 6px;
+  text-align: center;
+  background: #ffdfc8;
+  border-radius: 20px;
+}
+.casa-timeline div + div {
+  border-left: 1px solid #d99e80;
+}
+.casa-timeline b {
+  display: block;
+  font-size: clamp(1.7rem, 4vw, 3.4rem);
+  color: #79261a;
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+.casa-passes,
+.casa-venue,
+.casa-invite {
+  padding: clamp(20px, 3.5vw, 44px);
+  border-radius: 22px;
+}
+.casa-crew {
+  background: #eee6ff;
+}
+.casa-wrap .casa-passes {
+  margin-top: 20px;
+  position: relative;
+  scroll-margin-top: 90px;
+}
+.casa-passes #register {
+  position: absolute;
+  top: 0;
+  scroll-margin-top: 90px;
+}
+.casa-passes h2 {
+  margin-bottom: 18px;
+}
+.casa-pass-instructions {
+  margin: -8px 0 14px;
+  color: #705950;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.casa-passes fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.casa-pass-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 6px;
+  border-bottom: 1px solid #eadfd9;
+}
+.casa-pass-option-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.casa-pass-option-copy strong {
+  font-size: 0.96rem;
+}
+.casa-pass-option-copy small {
+  color: #705950;
+  font-size: 0.8rem;
+}
+.casa-ticket-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px 0;
+}
+.casa-ticket-quantity > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.casa-ticket-quantity button {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #dacfc3;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.casa-ticket-quantity button:hover:enabled {
+  border-color: #6a0ce2;
+  color: #6a0ce2;
+}
+.casa-ticket-quantity button:focus-visible {
+  outline: 3px solid #6a0ce255;
+  outline-offset: 2px;
+}
+.casa-ticket-quantity button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.casa-ticket-quantity output {
+  min-width: 24px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.casa-pass-option .casa-ticket-quantity {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.casa-passes .casa-cost {
+  margin-top: 20px;
+}
+.casa-venue {
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+  background: #551d23;
+  color: #fff;
+}
+.casa-venue small {
+  color: #ffdfc8;
+  margin-bottom: 8px;
+}
+.casa-venue p,
+.casa-prep p,
+.casa-invite p {
+  margin: 10px 0 16px;
+}
+.casa-venue iframe {
+  width: 100%;
+  height: 220px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff9f3;
+}
+.casa-pill.gold {
+  background: #ffda9d;
+  color: #421b12;
+}
+.casa-prep {
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 36px;
+}
+.casa-prep h2 {
+  grid-column: 1/-1;
+}
+.casa-prep div {
+  border-top: 1px solid #d3bfb2;
+  padding-top: 16px;
+}
+.casa-prep a {
+  text-decoration: underline;
+}
+.casa-faq h2 {
+  margin-bottom: 14px;
+}
+.casa-faq details {
+  border-bottom: 1px solid #d7ccbd;
+}
+.casa-faq summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  min-height: 54px;
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+.casa-faq summary::-webkit-details-marker {
+  display: none;
+}
+.casa-faq summary:after {
+  content: "+";
+  font-size: 20px;
+}
+.casa-faq details[open] summary:after {
+  content: "−";
+}
+.casa-faq details p {
+  padding-bottom: 18px;
+  max-width: 75ch;
+}
+.casa-invite {
+  text-align: center;
+  background: #ffd2aa;
+}
+.casa-invite h2 i {
+  color: var(--casa-terracotta);
+}
+.casa-invite .casa-pill {
+  margin: 6px;
+}
+.casa-mobile {
+  display: none;
+}
+@media (max-width: 800px) {
+  .casa-wrap {
+    width: calc(100% - 38px);
+  }
+  .casa-event:has(.casa-mobile) {
+    padding-bottom: 80px;
+  }
+  .casa-intro,
+  .casa-includes,
+  .casa-venue,
+  .casa-prep {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .casa-back {
+    min-height: 56px;
+    font-size: 0.9rem;
+  }
+  .casa-poster {
+    max-height: 420px;
+  }
+  .casa-event h1 {
+    font-size: clamp(2.5rem, 10vw, 4rem);
+  }
+  .casa-gallery {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .casa-gallery > div:first-child {
+    grid-column: span 2;
+  }
+  .casa-gallery img {
+    height: 145px;
+  }
+  .casa-gallery > div:first-child img {
+    height: 200px;
+  }
+  .casa-timeline {
+    padding: 20px 4px;
+    font-size: 0.8rem;
+  }
+  .casa-timeline b {
+    font-size: clamp(1.3rem, 5vw, 2rem);
+  }
+  .casa-numbers {
+    gap: 6px;
+  }
+  .casa-numbers button {
+    padding: 10px 15px;
+  }
+  .casa-passes .casa-pill {
+    width: 100%;
+  }
+  .casa-mobile {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 35;
+    justify-content: space-between;
+    background: #fffbf4;
+    border-top: 1px solid #dacfc3;
+    padding: 9px 18px max(9px, env(safe-area-inset-bottom));
+    font-size: 0.875rem;
+  }
+  .casa-mobile b {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casa-event * {
+    transition: none !important;
+  }
+  .casa-event :is(a, img, button):hover {
+    transform: none;
+  }
+}
+.casa-art {
+  position: relative;
+}
+.casa-upload {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 24px;
+  background: #ffdfc8;
+  opacity: 0;
+}
+.casa-upload[data-ready="true"] {
+  opacity: 1;
+}
+.public-event-detail {
+  --color-background: #fffbf4;
+  --color-background-alt: #f5efe8;
+  --color-border: #dacfc3;
+  --color-surface: #fff;
+  --color-text-secondary: #554f5e;
+  --brand-accent: #6a0ce2;
+  --brand-accent-soft: #efe8ff;
+  --font-display: "Bricolage Grotesque", Arial, sans-serif;
+}
+.public-event-detail .page-container {
+  max-width: 1280px;
+}
+.public-event-detail :is(.btn-primary, .btn-secondary) {
+  border-radius: 999px;
+  min-height: 44px;
+}
+.public-event-detail :focus-visible {
+  outline: 3px solid #6a0ce2;
+  outline-offset: 4px;
+}

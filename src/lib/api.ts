@@ -1,4 +1,4 @@
-import type { Meetup } from "@/lib/events";
+import type { Meetup, TicketItemSelection } from "@/lib/events";
 
 const API_BASE =
   (import.meta as ImportMeta & { env: Record<string, string> }).env
@@ -69,8 +69,6 @@ export async function submitManualPaymentRegistration(
     provider: string;
     proofKey: string;
     note?: string;
-    ticketId?: string;
-    formMode?: "full" | "minimal";
   },
 ) {
   const res = await fetch(`${API_BASE}/api/payments/manual-confirm`, {
@@ -149,6 +147,9 @@ export type RsvpPayload = {
     mapsUrl?: string;
   };
   couponCode?: string;
+  ticketId?: string;
+  ticketItems?: TicketItemSelection[];
+  formMode?: "full" | "minimal";
 };
 
 export type PaymentMethod = "upi" | "card" | "netbanking" | "wallet";

@@ -136,7 +136,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         },
         {
           rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Poppins:wght@500;600;700&display=swap",
+          href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&family=Poppins:wght@500;600;700&display=swap",
         },
       ],
     };
@@ -165,6 +165,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const communityDesign =
+    pathname === "/" ||
+    pathname === "/events" ||
+    pathname === "/events/" ||
+    /^\/events\/[^/]+\/?$/.test(pathname);
   const isBookingPage = pathname.startsWith("/book/");
   const isAuthShell =
     pathname.startsWith("/admin") ||
@@ -210,11 +215,11 @@ function RootComponent() {
         Skip to content
       </a>
       <div className="flex min-h-dvh flex-col overflow-x-clip">
-        <SiteHeader />
+        <SiteHeader communityDesign={communityDesign} checkoutDesign={isBookingPage} />
         <main id="main-content" className="min-w-0 flex-1">
           <Outlet />
         </main>
-        {!isBookingPage ? <SiteFooter /> : null}
+        {!isBookingPage ? <SiteFooter communityDesign={communityDesign} /> : null}
       </div>
       <Toaster />
     </>

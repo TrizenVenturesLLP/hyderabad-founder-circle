@@ -1,4 +1,3 @@
-import type { PaymentMethod } from "@/lib/api";
 import brandLogo from "@/assets/trizen-mark.png";
 
 const RAZORPAY_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
@@ -27,19 +26,6 @@ type RazorpayCheckoutOptions = {
     ondismiss?: () => void;
   };
   handler: (response: RazorpaySuccessResponse) => void;
-  config?: {
-    display: {
-      blocks: Record<
-        string,
-        {
-          name: string;
-          instruments: Array<{ method: string }>;
-        }
-      >;
-      sequence: string[];
-      preferences: { show_default_blocks: boolean };
-    };
-  };
 };
 
 type RazorpayInstance = {
@@ -72,9 +58,7 @@ export function loadRazorpayScript() {
   if (scriptPromise) return scriptPromise;
 
   scriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      `script[src="${RAZORPAY_SCRIPT}"]`,
-    );
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${RAZORPAY_SCRIPT}"]`);
     if (existing) {
       existing.addEventListener("load", () => resolve());
       existing.addEventListener("error", () =>
@@ -98,30 +82,6 @@ export function loadRazorpayScript() {
   return scriptPromise;
 }
 
-function methodDisplayConfig(method: PaymentMethod) {
-  const labels: Record<PaymentMethod, string> = {
-    upi: "Pay with UPI",
-    card: "Pay with Cards",
-    netbanking: "Pay with Net Banking",
-    wallet: "Pay with Wallet",
-  };
-
-  return {
-    display: {
-      blocks: {
-        preferred: {
-          name: labels[method],
-          instruments: [{ method }],
-        },
-      },
-      sequence: ["block.preferred"],
-      preferences: {
-        show_default_blocks: false,
-      },
-    },
-  };
-}
-
 export async function openRazorpayCheckout(options: {
   keyId: string;
   orderId: string;
@@ -129,7 +89,6 @@ export async function openRazorpayCheckout(options: {
   currency: string;
   name: string;
   description: string;
-  method: PaymentMethod;
   prefill: { name: string; email: string; contact: string };
   themeColor?: string;
   image?: string;
@@ -150,10 +109,7 @@ export async function openRazorpayCheckout(options: {
     image: options.image || brandLogoUrl(),
     order_id: options.orderId,
     prefill: options.prefill,
-    theme: { color: options.themeColor ?? "#5b4cf5" },
-    // Do not restrict checkout to the method selected in our form. Razorpay
-    // should show all methods enabled for the account, including cards and
-    // supported UPI apps such as PhonePe, Google Pay, and Paytm.
+    theme: { color: options.themeColor ?? "#6a0ce2" },
     modal: {
       ondismiss: options.onDismiss,
     },

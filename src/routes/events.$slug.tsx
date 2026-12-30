@@ -42,6 +42,7 @@ import {
 import { getEventPageContent, type EventPartner } from "@/lib/event-page-content";
 import { eventFeeInr } from "@/lib/api";
 import { links } from "@/lib/links";
+import { CasaGoaEvent } from "@/components/CasaGoaEvent";
 import { EventShareBar } from "@/components/EventShareBar";
 import { RsvpButton } from "@/components/rsvp/RsvpButton";
 import { TrizenProductsSection } from "@/components/TrizenProductsSection";
@@ -655,7 +656,7 @@ function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string
       : meetupDateLabel(meetup));
 
   return (
-    <article className="[--color-border:var(--color-border-strong)] min-h-[calc(100vh-4rem)] bg-[var(--color-background)] py-8 md:py-12">
+    <article className="public-event-detail [--color-border:var(--color-border-strong)] min-h-[calc(100vh-4rem)] bg-[var(--color-background)] py-8 md:py-12">
       <div className="page-container grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(17rem,0.45fr)] lg:gap-8">
         <EventPoster meetup={meetup} />
 
@@ -770,6 +771,13 @@ function JamEventPage({ meetup, ticketUrl }: { meetup: Meetup; ticketUrl: string
 
 function EventDetail() {
   const { meetup } = Route.useLoaderData();
+  if (meetup.category !== "jam" && meetup.slug === "casa-goa-new-year-rooftop-experience-2026") {
+    return <CasaGoaEvent key={meetup.slug} event={meetup} />;
+  }
+  return <StandardEventDetail meetup={meetup} />;
+}
+
+function StandardEventDetail({ meetup }: { meetup: Meetup }) {
   const isCasaGoEvent = meetup.slug === "casa-goa-new-year-rooftop-experience-2026";
   const isJam = meetup.category === "jam";
   const ticketUrl = getExternalUrl(meetup.ticketLink);
@@ -811,7 +819,7 @@ function EventDetail() {
   if (isJam) return <JamEventPage meetup={meetup} ticketUrl={ticketUrl} />;
 
   return (
-    <article className="[--color-border:var(--color-border-strong)] bg-[var(--color-background)] pb-[4.75rem] lg:pb-0">
+    <article className="public-event-detail [--color-border:var(--color-border-strong)] bg-[var(--color-background)] pb-[4.75rem] lg:pb-0">
       <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)] py-6 md:py-8">
         <div className="page-container">
           <nav
@@ -1775,7 +1783,7 @@ function EventDetail() {
           </section>
         </>
       )}
-      {!completed ? (
+      {open ? (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-3 py-3 backdrop-blur-sm lg:hidden">
           <div className="mx-auto flex max-w-lg items-center gap-3">
             <div className="min-w-0 flex-1">
@@ -1784,7 +1792,7 @@ function EventDetail() {
                 ₹{eventFeeInr(meetup).toLocaleString("en-IN")} · {meetupDateLabel(meetup)}
               </p>
             </div>
-            <RsvpButton event={meetup} className="btn-primary shrink-0 gap-1.5 px-4">
+            <RsvpButton event={meetup} ticketId={selectedTicketId} className="btn-primary shrink-0 gap-1.5 px-4">
               <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />
               {open ? (isCasaGoEvent ? "Book Now" : "Register") : completed ? "Done" : "Soon"}
             </RsvpButton>

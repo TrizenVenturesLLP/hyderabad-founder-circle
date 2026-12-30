@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { type ButtonHTMLAttributes } from "react";
 import { CheckCircle2, Hourglass } from "lucide-react";
-import type { Meetup } from "@/lib/events";
+import type { Meetup, TicketItemSelection } from "@/lib/events";
 import { isMeetupCompleted, isRsvpOpen } from "@/lib/events";
 import { useDefaultBookingEvent } from "@/components/rsvp/rsvp-context";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   event?: Meetup;
   ticketId?: string;
+  quantity?: number;
+  ticketItems?: TicketItemSelection[];
 };
 
 export function RsvpButton({
@@ -17,6 +19,8 @@ export function RsvpButton({
   children,
   onClick,
   ticketId,
+  quantity,
+  ticketItems,
   ...props
 }: Props) {
   const defaultEvent = useDefaultBookingEvent();
@@ -50,7 +54,11 @@ export function RsvpButton({
       className={cn(className)}
       onClick={(e) => {
         onClick?.(e);
-        void navigate({ to: "/book/$slug", params: { slug: target.slug }, search: { ticket: ticketId } });
+        void navigate({
+          to: "/book/$slug",
+          params: { slug: target.slug },
+          search: { ticket: ticketId, quantity, ticketItems },
+        });
       }}
       {...props}
     >

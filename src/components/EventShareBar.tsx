@@ -37,17 +37,19 @@ const iconBtnClass =
 export function EventShareBar({
   meetup,
   orientation = "horizontal",
+  eventUrl,
   className,
 }: {
   meetup: Meetup;
+  eventUrl?: string;
   orientation?: "horizontal" | "vertical";
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
-  const url =
+  const url = eventUrl ?? (
     typeof window !== "undefined"
       ? window.location.href
-      : `https://community.trizenventures.com/events/${meetup.slug}`;
+      : `https://community.trizenventures.com/events/${meetup.slug}`);
   const calendarHref = isMeetupDateConfirmed(meetup)
     ? googleCalendarUrl(meetup, url)
     : "";

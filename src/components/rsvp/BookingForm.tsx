@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -9,25 +9,28 @@ import {
   Clock,
   CreditCard,
   ImagePlus,
-  Info,
-  Landmark,
   Loader2,
+  LockKeyhole,
   Mail,
   MapPin,
   MessageCircle,
-  Smartphone,
-  Wallet,
+  PencilLine,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { meetupMapsUrl, meetupDateLabel, isMeetupDateConfirmed, type Meetup } from "@/lib/events";
+import {
+  meetupMapsUrl,
+  meetupDateLabel,
+  isMeetupDateConfirmed,
+  meetupCoverImage,
+  eventCoverImageUrl,
+  type Meetup,
+  type TicketItemSelection,
+} from "@/lib/events";
 import { getEventRoles } from "@/lib/event-page-content";
 import { trackFunnel } from "@/lib/analytics";
 import { googleCalendarUrl } from "@/lib/event-calendar";
-import {
-  HEARD_ABOUT_OTHER_LABEL,
-  getHeardAboutEventOptions,
-} from "@/lib/heard-about-options";
+import { HEARD_ABOUT_OTHER_LABEL, getHeardAboutEventOptions } from "@/lib/heard-about-options";
 import {
   createPaymentOrder,
   eventFeeInr,
@@ -51,41 +54,17 @@ import {
 import { links } from "@/lib/links";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 type Step = 1 | 2 | 3 | "processing" | "success";
-
-const PAYMENT_OPTIONS: {
-  id: PaymentMethod;
-  label: string;
-  hint: string;
-  icon: typeof Smartphone;
-}[] = [
-  {
-    id: "upi",
-    label: "Pay with UPI",
-    hint: "GPay · PhonePe · BHIM",
-    icon: Smartphone,
-  },
-  {
-    id: "card",
-    label: "Pay with Cards",
-    hint: "Visa · Mastercard · RuPay · Amex · via Razorpay",
-    icon: CreditCard,
-  },
-  {
-    id: "netbanking",
-    label: "Pay with Net Banking",
-    hint: "All major banks",
-    icon: Landmark,
-  },
-  {
-    id: "wallet",
-    label: "Pay with Wallet",
-    hint: "Paytm · Amazon Pay · more",
-    icon: Wallet,
-  },
-];
 
 type FormState = {
   name: string;
@@ -246,22 +225,21 @@ const FIELD_LIMITS = {
 } as const;
 
 const fieldClass =
-  "h-[48px] w-full rounded-none border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-sm text-foreground shadow-none outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/65 focus-visible:border-[var(--brand-accent)] focus-visible:ring-1 focus-visible:ring-[var(--brand-accent)]/30";
+  "h-[52px] w-full rounded-none border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-sm text-foreground shadow-none outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/65 focus-visible:border-[var(--brand-accent)] focus-visible:ring-1 focus-visible:ring-[var(--brand-accent)]/30";
 
 const textareaClass =
   "min-h-[88px] w-full resize-y rounded-none border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-3 text-sm text-foreground shadow-none outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/65 focus-visible:border-[var(--brand-accent)] focus-visible:ring-1 focus-visible:ring-[var(--brand-accent)]/30";
 
 const btnPrimaryClass =
-  "inline-flex min-h-[46px] items-center justify-center gap-2 rounded-none bg-[var(--brand-accent)] px-5 text-sm font-medium text-white transition-[opacity,background-color] hover:bg-[var(--brand-accent-hover)] disabled:opacity-60 sm:px-6";
+  "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-none bg-[var(--brand-accent)] px-5 text-sm font-semibold text-white transition-[opacity,background-color] hover:bg-[var(--brand-accent-hover)] disabled:opacity-60 sm:px-6";
 
 const btnSecondaryClass =
-  "inline-flex min-h-[46px] items-center justify-center gap-2 rounded-none border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-medium text-foreground transition-colors hover:bg-[var(--color-background-alt)] sm:px-5";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-none border border-[var(--color-border-strong)] bg-[var(--color-surface)] px-4 text-sm font-medium text-foreground transition-colors hover:bg-[var(--color-background-alt)] sm:px-5";
 
 const optionCardClass =
   "flex items-center gap-3 rounded-none border px-3.5 py-3 text-left text-sm transition-colors";
 
-const checkBoxClass =
-  "flex h-4 w-4 shrink-0 items-center justify-center rounded-none border";
+const checkBoxClass = "flex h-4 w-4 shrink-0 items-center justify-center rounded-none border";
 
 const selectClass = cn(
   fieldClass,
@@ -292,17 +270,26 @@ const STEP2_FIELD_ORDER = [
   "wantToMeet",
 ] as const satisfies readonly FormErrorKey[];
 
-export function BookingForm({ event, initialTicketId }: { event: Meetup; initialTicketId?: string }) {
+export function BookingForm({
+  event,
+  initialTicketId,
+  initialQuantity,
+  initialTicketItems,
+}: {
+  event: Meetup;
+  initialTicketId?: string;
+  initialQuantity?: number;
+  initialTicketItems?: TicketItemSelection[];
+}) {
   const roleOptions = event ? getEventRoles(roles, event) : [...roles];
   const heardAboutOptions = getHeardAboutEventOptions(event);
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<Partial<Record<FormErrorKey, string>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [ticketEditorOpen, setTicketEditorOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
-  const [paymentConfig, setPaymentConfig] = useState<EventPaymentConfig | null>(
-    null,
-  );
+  const [paymentConfig, setPaymentConfig] = useState<EventPaymentConfig | null>(null);
   const [manualProvider, setManualProvider] = useState("");
   const [ticketId, setTicketId] = useState("");
   const [couponCode, setCouponCode] = useState("");
@@ -310,38 +297,74 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
   const [paymentProofFile, setPaymentProofFile] = useState<File | null>(null);
   const [paymentProofName, setPaymentProofName] = useState("");
   const [paymentPendingReview, setPaymentPendingReview] = useState(false);
-  const tickets =
-    paymentConfig?.tickets?.length
-      ? paymentConfig.tickets
-      : event.payment?.tickets ?? [];
+  const tickets = useMemo(
+    () => (paymentConfig?.tickets?.length ? paymentConfig.tickets : (event.payment?.tickets ?? [])),
+    [event.payment?.tickets, paymentConfig?.tickets],
+  );
   const isCasaGoa = event.slug === "casa-goa-new-year-rooftop-experience-2026";
   const isMinimalRsvp =
     paymentConfig?.formMode === "minimal" ||
     event.slug === "band-explorers-vybe" ||
     tickets.length > 0;
   const isJamRsvp = event.category === "jam";
-  const selectedTicket =
-    tickets.find((ticket) => ticket.id === ticketId) || tickets[0] || null;
+  const selectedTicket = tickets.find((ticket) => ticket.id === ticketId) || tickets[0] || null;
   const [quantities, setQuantities] = useState<Record<string, number> | null>(null);
   const multi = isCasaGoa && tickets.length > 0;
-  const hasTicketStep = isMinimalRsvp && tickets.length > 0 && !isJamRsvp;
+  const hasTicketStep = isMinimalRsvp && tickets.length > 0 && !isJamRsvp && !isCasaGoa;
   const counts = quantities ?? (selectedTicket ? { [selectedTicket.id]: 1 } : {});
-  const lines = tickets.flatMap(ticket => counts[ticket.id] > 0
-    ? [{ ticket, quantity: counts[ticket.id] }] : []);
-  const ticketItems = multi ? lines.map(({ ticket, quantity }) => ({ ticketId: ticket.id, quantity })) : undefined;
+  const lines = tickets.flatMap((ticket) =>
+    counts[ticket.id] > 0 ? [{ ticket, quantity: counts[ticket.id] }] : [],
+  );
+  const selectedPassCount = lines.reduce((count, line) => count + line.quantity, 0);
+  const ticketItems = multi
+    ? lines.map(({ ticket, quantity }) => ({ ticketId: ticket.id, quantity }))
+    : undefined;
   const guests = lines.reduce((sum, line) => sum + line.quantity * line.ticket.memberCount, 0);
   const capacity = typeof event.seats === "number" ? event.seats : 70;
-  const passLabel = multi ? lines.map(({ticket, quantity}) => `${ticket.label} × ${quantity}`).join(", ") : selectedTicket?.label;
+  const passLabel = multi
+    ? lines.map(({ ticket, quantity }) => `${ticket.label} × ${quantity}`).join(", ")
+    : selectedTicket?.label;
   const needsGuest = !isCasaGoa && (selectedTicket?.memberCount || 1) > 1;
-  const [quote, setQuote] = useState<{ key: string; discountInr: number; totalInr: number } | null>(null);
+  const [quote, setQuote] = useState<{ key: string; discountInr: number; totalInr: number } | null>(
+    null,
+  );
   const quoteKey = JSON.stringify([event.slug, selectedTicket?.id, ticketItems, couponCode.trim()]);
   const applied = quote?.key === quoteKey ? quote : null;
-  const subtotal = multi ? lines.reduce((sum, line) => sum + line.quantity * line.ticket.amountInr, 0) :
-    selectedTicket?.amountInr ||
-    paymentConfig?.amountInr ||
-    eventFeeInr(event) ||
-    REGISTRATION_FEE_INR;
+  const subtotal = multi
+    ? lines.reduce((sum, line) => sum + line.quantity * line.ticket.amountInr, 0)
+    : selectedTicket?.amountInr ||
+      paymentConfig?.amountInr ||
+      eventFeeInr(event) ||
+      REGISTRATION_FEE_INR;
   const feeInr = applied?.totalInr ?? subtotal;
+  const orderLines = multi
+    ? lines.map(({ ticket, quantity }) => ({
+        id: ticket.id,
+        label: ticket.label,
+        quantity,
+        guests: quantity * ticket.memberCount,
+        amountInr: quantity * ticket.amountInr,
+      }))
+    : selectedTicket
+      ? [
+          {
+            id: selectedTicket.id,
+            label: selectedTicket.label,
+            quantity: counts[selectedTicket.id] ?? 1,
+            guests: (counts[selectedTicket.id] ?? 1) * selectedTicket.memberCount,
+            amountInr: (counts[selectedTicket.id] ?? 1) * selectedTicket.amountInr,
+          },
+        ]
+      : [
+          {
+            id: "registration",
+            label: "Registration",
+            quantity: 1,
+            guests: 1,
+            amountInr: subtotal,
+          },
+        ];
+  const eventArtwork = eventCoverImageUrl(meetupCoverImage(event));
   const isManualCheckout =
     paymentConfig?.checkoutMode === "manual" ||
     (paymentConfig?.hasManualMethods && !paymentConfig?.hasRazorpay);
@@ -349,7 +372,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     (method) => method.type !== "razorpay" && method.qrImageUrl,
   );
   const [draftRestored, setDraftRestored] = useState(false);
-  
+
   const [stepAnim, setStepAnim] = useState<
     "enter-forward" | "enter-back" | "exit-forward" | "exit-back" | null
   >(null);
@@ -359,10 +382,44 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
   const stepAnimTimerRef = useRef<number | null>(null);
   const stepAnimatingRef = useRef(false);
   const funnelFiredRef = useRef<Set<string>>(new Set());
+  const initialTicketAppliedRef = useRef(false);
 
   useEffect(() => {
-    if (initialTicketId) setTicketId(initialTicketId);
-  }, [initialTicketId]);
+    if (initialTicketAppliedRef.current) return;
+    if (initialTicketItems?.length) {
+      const selectedLines = initialTicketItems.map((item) => ({
+        ...item,
+        ticket: tickets.find((ticket) => ticket.id === item.ticketId),
+      }));
+      const validLines = selectedLines.filter(
+        (line): line is typeof line & { ticket: (typeof tickets)[number] } => Boolean(line.ticket),
+      );
+      const selectedGuests = validLines.reduce(
+        (total, line) => total + line.ticket.memberCount * line.quantity,
+        0,
+      );
+      if (validLines.length !== initialTicketItems.length || selectedGuests > capacity) {
+        toast.error("Some selected passes are no longer available. Please choose them again.");
+        initialTicketAppliedRef.current = true;
+        return;
+      }
+      setTicketId(validLines[0].ticket.id);
+      setQuantities(Object.fromEntries(validLines.map((line) => [line.ticket.id, line.quantity])));
+      initialTicketAppliedRef.current = true;
+      return;
+    }
+    if (!initialTicketId) return;
+    const initialTicket = tickets.find((ticket) => ticket.id === initialTicketId);
+    if (!initialTicket) return;
+    setTicketId(initialTicket.id);
+    if (isCasaGoa) {
+      const maxQuantity = Math.floor(capacity / initialTicket.memberCount);
+      setQuantities({
+        [initialTicket.id]: Math.min(Math.max(1, initialQuantity ?? 1), maxQuantity),
+      });
+    }
+    initialTicketAppliedRef.current = true;
+  }, [initialTicketId, initialQuantity, initialTicketItems, isCasaGoa, tickets, capacity]);
 
   function fireFunnel(name: Parameters<typeof trackFunnel>[0]) {
     if (!event?.slug) return;
@@ -454,7 +511,6 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
   }
 
   useEffect(() => {
-
     skipNextSaveRef.current = true;
     const draft = loadRsvpDraft(event.slug);
     if (draft && hasRsvpDraftContent(draft.form)) {
@@ -522,7 +578,6 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     setPaymentProofName("");
     setPaymentPendingReview(false);
     setDraftRestored(false);
-
   }
 
   function clearSavedDetails() {
@@ -545,16 +600,15 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     }
 
     if (isMinimalRsvp) {
-      const guests =
-        needsGuest
-          ? [
-              {
-                name: form.guestName.trim(),
-                phone: form.guestPhone.trim(),
-                email: form.guestEmail.trim().toLowerCase(),
-              },
-            ]
-          : [];
+      const guests = needsGuest
+        ? [
+            {
+              name: form.guestName.trim(),
+              phone: form.guestPhone.trim(),
+              email: form.guestEmail.trim().toLowerCase(),
+            },
+          ]
+        : [];
 
       return {
         name: form.name.trim(),
@@ -565,11 +619,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
         role: "Other",
         company: "Guest",
         startupStage: "Exploring a startup idea",
-        gtmChallenges: [
-          "Preparing for launch",
-          "Finding our first paying customers",
-          "Other",
-        ],
+        gtmChallenges: ["Preparing for launch", "Finding our first paying customers", "Other"],
         leaveWith: ["Other"],
         industry: "Other",
         lookingFor: ["Networking"],
@@ -603,9 +653,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
       questions: form.questions,
       heardAboutEvent: form.heardAboutEvent,
       heardAboutEventOther:
-        form.heardAboutEvent === HEARD_ABOUT_OTHER_LABEL
-          ? form.heardAboutEventOther.trim()
-          : "",
+        form.heardAboutEvent === HEARD_ABOUT_OTHER_LABEL ? form.heardAboutEventOther.trim() : "",
       event: eventPayload(event),
     };
   }
@@ -677,9 +725,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
       const has = prev.leaveWith.includes(option);
       return {
         ...prev,
-        leaveWith: has
-          ? prev.leaveWith.filter((x) => x !== option)
-          : [...prev.leaveWith, option],
+        leaveWith: has ? prev.leaveWith.filter((x) => x !== option) : [...prev.leaveWith, option],
       };
     });
     setErrors((prev) => ({ ...prev, leaveWith: undefined }));
@@ -694,10 +740,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     }
 
     if (isJamRsvp) {
-      if (
-        form.email.trim() &&
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
-      ) {
+      if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
         next.email = "Please enter a valid email.";
       }
       return next;
@@ -736,8 +779,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     if (!form.linkedin.trim()) next.linkedin = "Please enter your LinkedIn profile URL.";
     else if (form.linkedin.trim().length > FIELD_LIMITS.linkedin) {
       next.linkedin = `LinkedIn URL must be under ${FIELD_LIMITS.linkedin} characters.`;
-    }
-    else if (
+    } else if (
       !/^https?:\/\/(www\.)?linkedin\.com\/.+/i.test(form.linkedin.trim()) &&
       !/^linkedin\.com\/.+/i.test(form.linkedin.trim())
     ) {
@@ -769,10 +811,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     if (!form.heardAboutEvent) {
       next.heardAboutEvent = "Please select how you heard about this event.";
     }
-    if (
-      form.heardAboutEvent === HEARD_ABOUT_OTHER_LABEL &&
-      !form.heardAboutEventOther.trim()
-    ) {
+    if (form.heardAboutEvent === HEARD_ABOUT_OTHER_LABEL && !form.heardAboutEventOther.trim()) {
       next.heardAboutEventOther = "Please tell us how you heard about this event.";
     }
     if (form.lookingFor.length === 0) {
@@ -795,20 +834,21 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
   }
 
   function scrollToField(key: FormErrorKey) {
+    if (key === "company" && multi) {
+      setTicketEditorOpen(true);
+      return;
+    }
+
     const root = formScrollRef.current;
     if (!root) return;
 
     const run = () => {
-      const section = root.querySelector(
-        `[data-rsvp-field="${key}"]`,
-      ) as HTMLElement | null;
+      const section = root.querySelector(`[data-rsvp-field="${key}"]`) as HTMLElement | null;
       if (!section) return;
 
       section.scrollIntoView({ behavior: "smooth", block: "center" });
 
-      const control = (section.querySelector(
-        "[data-rsvp-control]",
-      ) ||
+      const control = (section.querySelector("[data-rsvp-control]") ||
         section.querySelector("input, select, textarea") ||
         section.querySelector("button")) as HTMLElement | null;
 
@@ -845,23 +885,38 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
       isJamRsvp
         ? (["name", "phone", "email"] as const)
         : isMinimalRsvp
-        ? ([
-            "name",
-            "email",
-            "phone",
-            "company",
-            "guestName",
-            "guestEmail",
-            "guestPhone",
-          ] as const)
-        : STEP1_FIELD_ORDER,
+          ? ([
+              "name",
+              "email",
+              "phone",
+              "company",
+              "guestName",
+              "guestEmail",
+              "guestPhone",
+            ] as const)
+          : STEP1_FIELD_ORDER,
     );
     if (key) {
       scrollToField(key);
       return;
     }
     setErrors({});
-    moveToStep(isMinimalRsvp || isJamRsvp ? 3 : 2);
+    if (isMinimalRsvp || isJamRsvp) {
+      continueToPayment();
+      return;
+    }
+    moveToStep(2);
+  }
+
+  function continueToPayment() {
+    if (isManualCheckout) {
+      moveToStep(3);
+      return;
+    }
+
+    fireFunnel("rsvp_details");
+    fireFunnel("rsvp_payment");
+    void payAndRegister(true);
   }
 
   function goToPayment() {
@@ -883,7 +938,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
         return;
       }
       setErrors({});
-      moveToStep(3);
+      continueToPayment();
       return;
     }
 
@@ -895,11 +950,14 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
       return;
     }
     setErrors({});
-    moveToStep(3);
+    continueToPayment();
   }
 
-  async function payAndRegister() {
-    if (step !== 3) return;
+  async function payAndRegister(fromDetails = false) {
+    if (submitting) return;
+    if (fromDetails ? step !== 1 && step !== 2 : step !== 3) return;
+    if (fromDetails && isManualCheckout) return;
+    const returnStep: 1 | 2 | 3 = step === 1 || step === 2 ? step : 3;
 
     const proofFile = paymentProofFile;
     if (isManualCheckout && !proofFile) {
@@ -911,10 +969,11 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     setSubmitting(true);
     toast.dismiss();
     try {
-      if (!isManualCheckout && couponCode.trim() && !applied) throw new Error("Apply your coupon or clear the code before paying.");
+      if (!isManualCheckout && couponCode.trim() && !applied)
+        throw new Error("Apply your coupon or clear the code before paying.");
       const payload = {
         ...buildRsvpPayload(),
-        formMode: isMinimalRsvp ? "minimal" as const : "full" as const,
+        formMode: isMinimalRsvp ? ("minimal" as const) : ("full" as const),
         ticketId: selectedTicket?.id,
         ticketItems,
         couponCode: !isManualCheckout && applied ? couponCode.trim() : undefined,
@@ -939,9 +998,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
         setStep("success");
         clearRsvpDraft(event.slug);
         setDraftRestored(false);
-        toast.success(
-          "Application submitted. Payment is pending organizer review.",
-        );
+        toast.success("Application submitted. Payment is pending organizer review.");
         setSubmitting(false);
         return;
       }
@@ -951,7 +1008,6 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
         paymentMethod,
       });
 
-
       await openRazorpayCheckout({
         keyId: order.keyId,
         orderId: order.orderId,
@@ -959,15 +1015,12 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
         currency: order.currency,
         name: "Trizen Community",
         description: `${event.title} · Event Pass`,
-        method: paymentMethod,
         prefill: order.prefill,
         onDismiss: () => {
-      
           setSubmitting(false);
           toast.message("Payment cancelled. You can try again when ready.");
         },
         onSuccess: (response) => {
-      
           void (async () => {
             try {
               setStep("processing");
@@ -983,8 +1036,8 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
               clearRsvpDraft(event.slug);
               setDraftRestored(false);
             } catch (err) {
-              setStep(3);
-              setPanelStep(3);
+              setStep(returnStep);
+              setPanelStep(returnStep);
               setStepAnim(null);
               stepAnimatingRef.current = false;
               const message =
@@ -999,9 +1052,10 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
         },
       });
     } catch (err) {
-  
-      setStep(3);
-      setPanelStep(3);
+      if (!fromDetails) {
+        setStep(3);
+        setPanelStep(3);
+      }
       const message =
         err instanceof TypeError && /fetch/i.test(err.message)
           ? "Could not reach the server. Please try again."
@@ -1038,22 +1092,8 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
     e.preventDefault();
   }
 
-  const dateConfirmed = isMeetupDateConfirmed(event);
-  const day = dateConfirmed ? new Date(event.dateISO + "T12:00:00") : null;
-  const dayNum = day?.getDate();
-  const monthShort = day
-    ?.toLocaleDateString("en-IN", { month: "short" })
-    .toUpperCase();
-  const weekday = day?.toLocaleDateString("en-IN", { weekday: "long" });
-  const ticketStepHeight = 320 + tickets.length * 68;
-
   const ticketSelector = (
-    <Field
-      fieldKey="company"
-      label="Ticket"
-      required
-      error={errors.company}
-    >
+    <Field fieldKey="company" label="Ticket" required error={errors.company}>
       {multi ? (
         <div className="divide-y rounded-lg border px-4">
           {tickets.map((ticket) => {
@@ -1063,10 +1103,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
               setErrors((previous) => ({ ...previous, company: undefined }));
             };
             return (
-              <div
-                key={ticket.id}
-                className="flex items-center justify-between gap-3 py-3"
-              >
+              <div key={ticket.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
                   <p className="font-medium">{ticket.label}</p>
                   <p className="text-sm text-muted-foreground">
@@ -1075,7 +1112,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
                 </div>
                 <div className="flex items-center gap-3">
                   <button
-                    className="size-9 rounded-full border disabled:opacity-30"
+                    className="checkout-ticket-quantity-control size-11 border disabled:opacity-30"
                     type="button"
                     aria-label={`Remove one ${ticket.label}`}
                     disabled={!quantity}
@@ -1083,11 +1120,9 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
                   >
                     −
                   </button>
-                  <span className="min-w-5 text-center tabular-nums">
-                    {quantity}
-                  </span>
+                  <span className="min-w-5 text-center tabular-nums">{quantity}</span>
                   <button
-                    className="size-9 rounded-full border disabled:opacity-30"
+                    className="checkout-ticket-quantity-control size-11 border disabled:opacity-30"
                     type="button"
                     aria-label={`Add one ${ticket.label}`}
                     disabled={guests + ticket.memberCount > capacity}
@@ -1125,12 +1160,8 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
                     : "border-[var(--color-border)] bg-[var(--color-surface)]",
                 )}
               >
-                <p className="text-sm font-medium text-foreground">
-                  ₹{ticket.amountInr}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {ticket.label}
-                </p>
+                <p className="text-sm font-medium text-foreground">₹{ticket.amountInr}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{ticket.label}</p>
               </button>
             );
           })}
@@ -1140,87 +1171,57 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
   );
 
   return (
-    <main className="page-container flex h-[calc(100dvh-69px)] min-h-0 flex-col overflow-hidden py-1 md:h-[calc(100dvh-73px)] md:py-5">
-      <Link
-        to="/events/$slug"
-        params={{ slug: event.slug }}
-        className="inline-flex -ml-2 shrink-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm"
-      >
-        <ArrowLeft className="size-4" />
-        Event details
+    <main className="checkout-page">
+      <Link to="/events/$slug" params={{ slug: event.slug }} className="checkout-back-link">
+        <ArrowLeft className="size-4" aria-hidden />
+        Back to event
       </Link>
-      <div
-        className="min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--color-border-strong)] bg-white"
-        style={
-          hasTicketStep && panelStep === 1
-            ? {
-                flex: "0 1 auto",
-                height: `${ticketStepHeight}px`,
-                maxHeight: "100%",
-              }
-            : undefined
-        }
-      >
-        {step === "success" ? (
-          <SuccessView
-            event={event}
-            registrantName={form.name}
-            pendingReview={paymentPendingReview}
-          />
-        ) : step === "processing" ? (
-          <ProcessingView />
-        ) : (
-          <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-12">
-            <div className="flex h-full min-h-0 min-w-0 flex-col md:col-span-8 md:border-r md:border-border/70">
-                <header className="shrink-0 border-b border-[var(--color-border)] px-3 pb-2 pt-2 sm:px-6 sm:pb-2 sm:pt-3">
-                <div className={cn("hidden items-center gap-2.5 sm:flex", hasTicketStep && "sm:hidden")}>
-                  <span className="h-px w-6 bg-[var(--brand-accent)]" aria-hidden />
-                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--brand-accent)]">
-                    Registration
-                  </p>
+      {step === "success" ? (
+        <SuccessView
+          event={event}
+          registrantName={form.name}
+          pendingReview={paymentPendingReview}
+          selectedPasses={orderLines.map(({ id, label, quantity, guests, amountInr }) => ({
+            id,
+            label,
+            quantity,
+            guests,
+            amountInr,
+          }))}
+          subtotalAmountInr={subtotal}
+          discountAmountInr={applied?.discountInr ?? 0}
+          totalAmountInr={feeInr}
+        />
+      ) : step === "processing" ? (
+        <ProcessingView />
+      ) : (
+        <>
+          <header className="checkout-intro">
+            <h1>
+              You're almost <em>there.</em>
+            </h1>
+            <p>Complete your booking and get ready for a great experience.</p>
+            <Stepper
+              step={typeof step === "number" ? step : panelStep}
+              minimal={isMinimalRsvp || isJamRsvp}
+              ticketFlow={hasTicketStep}
+              showPaymentStep={isManualCheckout}
+            />
+          </header>
+
+          <div className="checkout-layout">
+            <section className="checkout-form-column order-2 md:order-1">
+              {draftRestored || hasRsvpDraftContent(form) ? (
+                <div className="checkout-draft-note" role="status">
+                  <p>Your details are saved — reopen anytime to continue.</p>
+                  <button type="button" onClick={clearSavedDetails}>
+                    Clear saved details
+                  </button>
                 </div>
-                <h2 className="mt-0 break-words font-display text-base leading-tight tracking-tight text-foreground sm:mt-2 sm:text-[1.45rem]">
-                  {event.title}
-                </h2>
-                <p className="mt-1 line-clamp-1 text-[11px] leading-relaxed text-muted-foreground sm:mt-1 sm:line-clamp-none sm:text-sm">
-                  {meetupDateLabel(event)} · {isCasaGoa ? "7:30 PM – 1:00 AM (1 January)" : event.time} · {event.venue}
-                </p>
-                {draftRestored || hasRsvpDraftContent(form) ? (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <p className="text-xs text-[var(--brand-accent)]/90">
-                      Your details are saved — reopen anytime to continue.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={clearSavedDetails}
-                      className="text-xs font-medium text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
-                    >
-                      Clear saved details
-                    </button>
-                  </div>
-                ) : null}
-                <Stepper
-                  step={typeof step === "number" ? step : panelStep}
-                  minimal={isMinimalRsvp || isJamRsvp}
-                  ticketFlow={hasTicketStep}
-                />
-              </header>
+              ) : null}
 
-              <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-                <div
-                  ref={formScrollRef}
-                  className="rsvp-step-viewport scrollbar-none min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 pb-5 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-5"
-                >
-                  {!hasTicketStep ? (
-                    <MobileEventSummary
-                      event={event}
-                      monthShort={monthShort}
-                      dayNum={dayNum}
-                      weekday={weekday}
-                      dateConfirmed={dateConfirmed}
-                    />
-                  ) : null}
-
+              <form onSubmit={onSubmit} className="checkout-form-card">
+                <div ref={formScrollRef} className="checkout-form-content">
                   <div
                     key={panelStep}
                     className={cn(
@@ -1231,943 +1232,912 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
                       stepAnim === "enter-back" && "rsvp-step-enter-back",
                     )}
                   >
-                  {panelStep === 1 && hasTicketStep ? (
-                    <section className="space-y-5">
-                      <div>
-                        <h3 className="text-base font-medium text-foreground">
-                          Select tickets
-                        </h3>
-                      </div>
-                      {ticketSelector}
-                    </section>
-                  ) : null}
-
-                  {((panelStep === 1 && !hasTicketStep) ||
-                    (panelStep === 2 && hasTicketStep)) ? (
-                    <section className="space-y-5">
-                      <div>
-                        <h3 className="text-base font-medium text-foreground">
-                          {hasTicketStep
-                            ? "Your details"
-                            : isMinimalRsvp
-                            ? "Register for the evening"
-                            : "Your details"}
-                        </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {isJamRsvp
-                            ? "Enter your name and mobile number. Email is optional."
-                            : isCasaGoa
-                            ? hasTicketStep
-                              ? "Enter your details to continue with your booking."
-                              : "Enter your details, select your preferred pass and complete payment to confirm your booking."
-                            : isMinimalRsvp
-                            ? hasTicketStep
-                              ? "Enter your details to continue with your booking."
-                              : "Choose your pass, enter your details and complete payment to secure your place."
-                            : "Tell us a bit about yourself to continue."}
-                        </p>
-                      </div>
-
-                      <Field
-                        fieldKey="name"
-                        label="Name"
-                        required
-                        error={errors.name}
-                        count={form.name.length}
-                        max={FIELD_LIMITS.name}
-                      >
-                        <Input
-                          value={form.name}
-                          onChange={(e) => update("name", e.target.value)}
-                          placeholder="Enter your full name"
-                          autoComplete="name"
-                          maxLength={FIELD_LIMITS.name}
-                          className={fieldClass}
-                        />
-                      </Field>
-
-                      <Field
-                        fieldKey="email"
-                        label={isJamRsvp ? "Email (optional)" : "Email"}
-                        required={!isJamRsvp}
-                        error={errors.email}
-                        count={form.email.length}
-                        max={FIELD_LIMITS.email}
-                      >
-                        <Input
-                          type="email"
-                          value={form.email}
-                          onChange={(e) => update("email", e.target.value)}
-                          placeholder="you@email.com"
-                          autoComplete="email"
-                          maxLength={FIELD_LIMITS.email}
-                          className={fieldClass}
-                        />
-                      </Field>
-
-                      <Field
-                        fieldKey="phone"
-                        label="Mobile number"
-                        required
-                        error={errors.phone}
-                        hint="10-digit Indian mobile number"
-                        count={form.phone.length}
-                        max={FIELD_LIMITS.phone}
-                      >
-                        <div className="flex gap-1.5">
-                          <span
-                            className={cn(
-                              fieldClass,
-                              "inline-flex w-[3.25rem] shrink-0 items-center justify-center px-0 text-sm text-muted-foreground",
-                            )}
-                            aria-label="Country code +91"
-                          >
-                            +91
-                          </span>
-                          <Input
-                            type="tel"
-                            inputMode="numeric"
-                            value={form.phone}
-                            onChange={(e) =>
-                              update(
-                                "phone",
-                                e.target.value.replace(/\D/g, "").slice(0, FIELD_LIMITS.phone),
-                              )
-                            }
-                            placeholder="9876543210"
-                            autoComplete="tel-national"
-                            maxLength={FIELD_LIMITS.phone}
-                            className={cn(fieldClass, "min-w-0 flex-1")}
-                          />
+                    {panelStep === 1 && hasTicketStep ? (
+                      <section className="space-y-5">
+                        <div>
+                          <h3 className="text-base font-medium text-foreground">Select tickets</h3>
                         </div>
-                      </Field>
+                        {ticketSelector}
+                      </section>
+                    ) : null}
 
-                      {isMinimalRsvp && !isJamRsvp ? (
-                        <>
-                        {!hasTicketStep ? ticketSelector : null}
-
-                        {needsGuest ? (
-                          <div className="space-y-4 border border-[var(--color-border)] bg-[var(--color-background-alt)] p-4">
-                            <div>
-                              <p className="text-sm font-medium text-foreground">
-                                Second member details
-                              </p>
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                Required for the 2 members ticket.
-                              </p>
-                            </div>
-                            <Field
-                              fieldKey="guestName"
-                              label="Second member name"
-                              required
-                              error={errors.guestName}
-                              count={form.guestName.length}
-                              max={FIELD_LIMITS.name}
-                            >
-                              <Input
-                                value={form.guestName}
-                                onChange={(e) =>
-                                  update("guestName", e.target.value)
-                                }
-                                placeholder="Enter second member name"
-                                maxLength={FIELD_LIMITS.name}
-                                className={fieldClass}
+                    {(panelStep === 1 && !hasTicketStep) || (panelStep === 2 && hasTicketStep) ? (
+                      <section className="space-y-5">
+                        <div>
+                          <h3 className="checkout-form-heading">Invoice details</h3>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Enter the details for your booking confirmation.
+                          </p>
+                        </div>
+                        {!isManualCheckout ? (
+                          <div className="checkout-coupon">
+                            <label htmlFor="checkout-coupon" className="text-sm font-medium">
+                              Coupon code (optional)
+                            </label>
+                            <div className="mt-2 flex gap-2">
+                              <input
+                                id="checkout-coupon"
+                                className={cn(fieldClass, "min-w-0 flex-1")}
+                                value={couponCode}
+                                maxLength={40}
+                                onChange={(e) => {
+                                  setCouponCode(e.target.value.toUpperCase());
+                                  setQuote(null);
+                                }}
                               />
-                            </Field>
-                            <Field
-                              fieldKey="guestEmail"
-                              label="Second member email"
-                              required
-                              error={errors.guestEmail}
-                              count={form.guestEmail.length}
-                              max={FIELD_LIMITS.email}
-                            >
-                              <Input
-                                type="email"
-                                value={form.guestEmail}
-                                onChange={(e) =>
-                                  update("guestEmail", e.target.value)
-                                }
-                                placeholder="second@email.com"
-                                maxLength={FIELD_LIMITS.email}
-                                className={fieldClass}
-                              />
-                            </Field>
-                            <Field
-                              fieldKey="guestPhone"
-                              label="Second member mobile"
-                              required
-                              error={errors.guestPhone}
-                              count={form.guestPhone.length}
-                              max={FIELD_LIMITS.phone}
-                            >
-                              <div className="flex gap-1.5">
-                                <span
-                                  className={cn(
-                                    fieldClass,
-                                    "inline-flex w-[3.25rem] shrink-0 items-center justify-center px-0 text-sm text-muted-foreground",
-                                  )}
-                                  aria-label="Country code +91"
-                                >
-                                  +91
-                                </span>
-                                <Input
-                                  type="tel"
-                                  inputMode="numeric"
-                                  value={form.guestPhone}
-                                  onChange={(e) =>
-                                    update(
-                                      "guestPhone",
-                                      e.target.value
-                                        .replace(/\D/g, "")
-                                        .slice(0, FIELD_LIMITS.phone),
-                                    )
-                                  }
-                                  placeholder="9876543210"
-                                  maxLength={FIELD_LIMITS.phone}
-                                  className={cn(fieldClass, "min-w-0 flex-1")}
-                                />
-                              </div>
-                            </Field>
-                          </div>
-                        ) : null}
-                        </>
-                      ) : isJamRsvp ? null : (
-                        <>
-                      <Field
-                        fieldKey="linkedin"
-                        label="What is your LinkedIn profile URL?"
-                        required
-                        error={errors.linkedin}
-                        count={form.linkedin.length}
-                        max={FIELD_LIMITS.linkedin}
-                      >
-                        <Input
-                          value={form.linkedin}
-                          onChange={(e) => update("linkedin", e.target.value)}
-                          placeholder="https://linkedin.com/in/username"
-                          maxLength={FIELD_LIMITS.linkedin}
-                          className={fieldClass}
-                        />
-                      </Field>
-
-                      <Field
-                        fieldKey="role"
-                        label="What best describes your role?"
-                        required
-                        error={errors.role}
-                      >
-                        <select
-                          value={form.role}
-                          onChange={(e) => update("role", e.target.value)}
-                          className={cn(selectClass, !form.role && "text-muted-foreground/65")}
-                        >
-                          <option value="">Select your role</option>
-                          {roleOptions.map((role) => (
-                            <option key={role} value={role}>
-                              {role}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-
-                      <Field
-                        fieldKey="company"
-                        label="What is your startup or company name?"
-                        required
-                        error={errors.company}
-                        count={form.company.length}
-                        max={FIELD_LIMITS.company}
-                      >
-                        <Input
-                          value={form.company}
-                          onChange={(e) => update("company", e.target.value)}
-                          placeholder="Enter your startup or company name"
-                          maxLength={FIELD_LIMITS.company}
-                          className={fieldClass}
-                        />
-                      </Field>
-
-                      <Field
-                        fieldKey="startupStage"
-                        label="What stage is your startup or venture currently in?"
-                        required
-                        error={errors.startupStage}
-                      >
-                        <select
-                          value={form.startupStage}
-                          onChange={(e) => update("startupStage", e.target.value)}
-                          className={cn(
-                            selectClass,
-                            !form.startupStage && "text-muted-foreground/65",
-                          )}
-                        >
-                          <option value="">Select an option</option>
-                          {startupStages.map((stage) => (
-                            <option key={stage} value={stage}>
-                              {stage}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-
-                      <Field
-                        fieldKey="gtmChallenges"
-                        label="Which go-to-market challenges are most relevant to your startup today? Select 3 options."
-                        required
-                        error={errors.gtmChallenges}
-                        hint={`${form.gtmChallenges.length}/3 selected`}
-                      >
-                        <MultiSelectDropdown
-                          options={gtmChallengeOptions}
-                          selected={form.gtmChallenges}
-                          onToggle={toggleGtmChallenge}
-                          max={3}
-                          placeholder="Select 3 challenges"
-                        />
-                      </Field>
-
-                      <Field
-                        fieldKey="leaveWith"
-                        label="What are you hoping to leave this session with?"
-                        required
-                        error={errors.leaveWith}
-                      >
-                        <MultiSelectDropdown
-                          options={leaveWithOptions}
-                          selected={form.leaveWith}
-                          onToggle={toggleLeaveWith}
-                          placeholder="Select one or more"
-                        />
-                      </Field>
-
-                      <Field
-                        fieldKey="industry"
-                        label="What industry is your startup or company in?"
-                        required
-                        error={errors.industry}
-                      >
-                        <select
-                          value={form.industry}
-                          onChange={(e) => update("industry", e.target.value)}
-                          className={cn(
-                            selectClass,
-                            !form.industry && "text-muted-foreground/65",
-                          )}
-                        >
-                          <option value="">Select industry</option>
-                          {industries.map((industry) => (
-                            <option key={industry} value={industry}>
-                              {industry}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                        </>
-                      )}
-                    </section>
-                  ) : null}
-
-                  {panelStep === 2 && !hasTicketStep ? (
-                    <section className="space-y-6">
-                      <div data-rsvp-field="heardAboutEvent">
-                        <Label className="text-[13px] font-medium text-foreground/90">
-                          How did you hear about this event?{" "}
-                          <span className="text-primary">*</span>
-                        </Label>
-                        <div
-                          data-rsvp-control
-                          className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
-                        >
-                          {heardAboutOptions.map((option) => {
-                            const selected = form.heardAboutEvent === option;
-                            return (
                               <button
-                                key={option}
                                 type="button"
-                                onClick={() => {
-                                  update("heardAboutEvent", option);
-                                  if (option !== HEARD_ABOUT_OTHER_LABEL) {
-                                    update("heardAboutEventOther", "");
+                                className={cn(btnSecondaryClass, "shrink-0")}
+                                disabled={!couponCode.trim()}
+                                onClick={async () => {
+                                  if (applied) {
+                                    setCouponCode("");
+                                    setQuote(null);
+                                    return;
+                                  }
+                                  try {
+                                    setQuote({
+                                      ...(await quoteCoupon(
+                                        event.slug,
+                                        selectedTicket?.id,
+                                        couponCode.trim(),
+                                        ticketItems,
+                                      )),
+                                      key: quoteKey,
+                                    });
+                                  } catch (error) {
+                                    setQuote(null);
+                                    toast.error(
+                                      error instanceof Error
+                                        ? error.message
+                                        : "Could not apply coupon.",
+                                    );
                                   }
                                 }}
-                                className={cn(
-                                  optionCardClass,
-                                  selected
-                                    ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
-                                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
-                                )}
                               >
-                                <span
-                                  className={cn(
-                                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
-                                    selected
-                                      ? "border-[var(--brand-accent)]"
-                                      : "border-[var(--color-border)]",
-                                  )}
-                                  aria-hidden
-                                >
-                                  {selected ? (
-                                    <span className="h-2 w-2 rounded-full bg-[var(--brand-accent)]" />
-                                  ) : null}
-                                </span>
-                                <span className="min-w-0 text-left">{option}</span>
+                                {applied ? "Remove" : "Apply"}
                               </button>
-                            );
-                          })}
-                        </div>
-                        {errors.heardAboutEvent ? (
-                          <p className="mt-1.5 text-xs text-destructive">
-                            {errors.heardAboutEvent}
-                          </p>
+                            </div>
+                            {applied ? (
+                              <p role="status" className="mt-2 text-sm text-emerald-700">
+                                Discount ₹{applied.discountInr.toLocaleString("en-IN")} · Pay ₹
+                                {feeInr.toLocaleString("en-IN")}
+                              </p>
+                            ) : quote ? (
+                              <p role="status" className="mt-2 text-sm text-muted-foreground">
+                                Ticket selection changed. Apply the coupon again to refresh your
+                                total.
+                              </p>
+                            ) : null}
+                          </div>
                         ) : null}
-                      </div>
 
-                      {form.heardAboutEvent === HEARD_ABOUT_OTHER_LABEL ? (
                         <Field
-                          fieldKey="heardAboutEventOther"
-                          label="Please specify"
+                          fieldKey="name"
+                          label="Name"
                           required
-                          error={errors.heardAboutEventOther}
-                          count={form.heardAboutEventOther.length}
-                          max={FIELD_LIMITS.heardAboutEventOther}
+                          error={errors.name}
+                          count={form.name.length}
+                          max={FIELD_LIMITS.name}
                         >
-                          <input
-                            value={form.heardAboutEventOther}
-                            onChange={(e) =>
-                              update("heardAboutEventOther", e.target.value)
-                            }
-                            placeholder="Friend, newsletter, event page, etc."
-                            maxLength={FIELD_LIMITS.heardAboutEventOther}
+                          <Input
+                            value={form.name}
+                            onChange={(e) => update("name", e.target.value)}
+                            placeholder="Enter your full name"
+                            autoComplete="name"
+                            maxLength={FIELD_LIMITS.name}
                             className={fieldClass}
                           />
                         </Field>
-                      ) : null}
 
-                      <div data-rsvp-field="lookingFor">
-                        <Label className="text-[13px] font-medium text-foreground/90">
-                          What are you looking for today?{" "}
-                          <span className="text-primary">*</span>
-                        </Label>
-                        <div
-                          data-rsvp-control
-                          className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+                        <Field
+                          fieldKey="email"
+                          label={isJamRsvp ? "Email (optional)" : "Email"}
+                          required={!isJamRsvp}
+                          error={errors.email}
+                          count={form.email.length}
+                          max={FIELD_LIMITS.email}
                         >
-                          {lookingForOptions.map((option) => {
-                            const selected = form.lookingFor.includes(option);
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                onClick={() => toggleLookingFor(option)}
-                                className={cn(
-                                  optionCardClass,
-                                  selected
-                                    ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
-                                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    checkBoxClass,
-                                    selected
-                                      ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
-                                      : "border-[var(--color-border)]",
-                                  )}
-                                  aria-hidden
-                                >
-                                  {selected ? (
-                                    <Check className="h-3 w-3" strokeWidth={3} />
-                                  ) : null}
-                                </span>
-                                {option}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {errors.lookingFor ? (
-                          <p className="mt-1.5 text-xs text-destructive">{errors.lookingFor}</p>
-                        ) : null}
-                      </div>
-
-                      <div data-rsvp-field="offerCommunity">
-                        <Label className="text-[13px] font-medium text-foreground/90">
-                          What can you offer the community?{" "}
-                          <span className="text-primary">*</span>
-                        </Label>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Skills, experience, mentoring — how you can help others.
-                        </p>
-                        <div
-                          data-rsvp-control
-                          className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
-                        >
-                          {offerCommunityOptions.map((option) => {
-                            const selected = form.offerCommunity.includes(option);
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                onClick={() => toggleOfferCommunity(option)}
-                                className={cn(
-                                  optionCardClass,
-                                  selected
-                                    ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
-                                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    checkBoxClass,
-                                    selected
-                                      ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
-                                      : "border-[var(--color-border)]",
-                                  )}
-                                  aria-hidden
-                                >
-                                  {selected ? (
-                                    <Check className="h-3 w-3" strokeWidth={3} />
-                                  ) : null}
-                                </span>
-                                {option}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {errors.offerCommunity ? (
-                          <p className="mt-1.5 text-xs text-destructive">
-                            {errors.offerCommunity}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <div data-rsvp-field="wantToMeet">
-                        <Label className="text-[13px] font-medium text-foreground/90">
-                          Who would you like to meet?{" "}
-                          <span className="text-primary">*</span>
-                        </Label>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Founders, builders, investors, operators — who should we connect you with?
-                        </p>
-                        <div
-                          data-rsvp-control
-                          className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
-                        >
-                          {wantToMeetOptions.map((option) => {
-                            const selected = form.wantToMeet.includes(option);
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                onClick={() => toggleWantToMeet(option)}
-                                className={cn(
-                                  optionCardClass,
-                                  selected
-                                    ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
-                                    : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    checkBoxClass,
-                                    selected
-                                      ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
-                                      : "border-[var(--color-border)]",
-                                  )}
-                                  aria-hidden
-                                >
-                                  {selected ? (
-                                    <Check className="h-3 w-3" strokeWidth={3} />
-                                  ) : null}
-                                </span>
-                                {option}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {errors.wantToMeet ? (
-                          <p className="mt-1.5 text-xs text-destructive">{errors.wantToMeet}</p>
-                        ) : null}
-                      </div>
-
-                      <Field
-                        label="Anything else about what you can offer? (optional)"
-                        count={form.canHelpWith.length}
-                        max={FIELD_LIMITS.canHelpWith}
-                      >
-                        <textarea
-                          value={form.canHelpWith}
-                          onChange={(e) => update("canHelpWith", e.target.value)}
-                          placeholder="A short note on skills, intros, or experience…"
-                          maxLength={FIELD_LIMITS.canHelpWith}
-                          className={textareaClass}
-                        />
-                      </Field>
-
-                      <Field
-                        label="Biggest challenge you're facing"
-                        count={form.biggestChallenge.length}
-                        max={FIELD_LIMITS.biggestChallenge}
-                      >
-                        <textarea
-                          value={form.biggestChallenge}
-                          onChange={(e) => update("biggestChallenge", e.target.value)}
-                          placeholder="Hiring, pricing, distribution, fundraising…"
-                          maxLength={FIELD_LIMITS.biggestChallenge}
-                          className={textareaClass}
-                        />
-                      </Field>
-
-                      <div className="space-y-3">
-                        <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-                          <div className="flex items-start gap-3">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                update("joinWhatsapp", !form.joinWhatsapp);
-                              }}
-                              className={cn(
-                                checkBoxClass,
-                                "mt-0.5",
-                                form.joinWhatsapp
-                                  ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
-                                  : "border-[var(--color-border)] bg-[var(--color-surface)]",
-                              )}
-                              aria-pressed={form.joinWhatsapp}
-                              aria-label="Join our WhatsApp Community"
-                            >
-                              {form.joinWhatsapp ? (
-                                <Check className="h-3 w-3" strokeWidth={3} />
-                              ) : null}
-                            </button>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium text-foreground">
-                                Join our WhatsApp Community?
-                              </p>
-                              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                Get meetup updates and connect with other founders.
-                              </p>
-                              <a
-                                href={links.community}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={() => update("joinWhatsapp", true)}
-                                className="mt-2.5 inline-flex items-center gap-2 border border-[var(--brand-accent)]/30 bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] px-3 py-1.5 text-xs font-medium text-[var(--brand-accent)] transition-colors hover:bg-[color-mix(in_oklab,var(--brand-accent)_12%,transparent)]"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                Open community invite
-                              </a>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-                          <CheckboxRow
-                            checked={form.subscribeUpdates}
-                            onChange={(checked) => update("subscribeUpdates", checked)}
-                            label="Subscribe to monthly updates?"
+                          <Input
+                            type="email"
+                            value={form.email}
+                            onChange={(e) => update("email", e.target.value)}
+                            placeholder="you@email.com"
+                            autoComplete="email"
+                            maxLength={FIELD_LIMITS.email}
+                            className={fieldClass}
                           />
-                        </div>
-                      </div>
+                        </Field>
 
-                      <Field
-                        label="Any questions?"
-                        count={form.questions.length}
-                        max={FIELD_LIMITS.questions}
-                      >
-                        <textarea
-                          value={form.questions}
-                          onChange={(e) => update("questions", e.target.value)}
-                          placeholder="Anything else we should know…"
-                          maxLength={FIELD_LIMITS.questions}
-                          className={textareaClass}
-                        />
-                      </Field>
-                    </section>
-                  ) : null}
+                        <Field
+                          fieldKey="phone"
+                          label="Mobile number"
+                          required
+                          error={errors.phone}
+                          hint="10-digit Indian mobile number"
+                          count={form.phone.length}
+                          max={FIELD_LIMITS.phone}
+                        >
+                          <div className="flex gap-1.5">
+                            <span
+                              className={cn(
+                                fieldClass,
+                                "inline-flex w-[3.25rem] shrink-0 items-center justify-center px-0 text-sm text-muted-foreground",
+                              )}
+                              aria-label="Country code +91"
+                            >
+                              +91
+                            </span>
+                            <Input
+                              type="tel"
+                              inputMode="numeric"
+                              value={form.phone}
+                              onChange={(e) =>
+                                update(
+                                  "phone",
+                                  e.target.value.replace(/\D/g, "").slice(0, FIELD_LIMITS.phone),
+                                )
+                              }
+                              placeholder="9876543210"
+                              autoComplete="tel-national"
+                              maxLength={FIELD_LIMITS.phone}
+                              className={cn(fieldClass, "min-w-0 flex-1")}
+                            />
+                          </div>
+                        </Field>
 
-                  {panelStep === 3 ? (
-                    <section className="space-y-5">
-                      {!isManualCheckout && <div className="rounded-xl border p-4">
-                        <label htmlFor="checkout-coupon" className="text-sm font-medium">Coupon code (optional)</label>
-                        <div className="mt-2 flex gap-2"><input id="checkout-coupon" className={fieldClass} value={couponCode} maxLength={40} onChange={e => {setCouponCode(e.target.value.toUpperCase()); setQuote(null);}} />
-                        <button type="button" className="btn-secondary" disabled={!couponCode.trim()} onClick={async () => {
-                          if (applied) { setCouponCode(""); setQuote(null); return; }
-                          try { setQuote({ ...await quoteCoupon(event.slug, selectedTicket?.id, couponCode.trim(), ticketItems), key: quoteKey }); }
-                          catch (error) { setQuote(null); toast.error(error instanceof Error ? error.message : "Could not apply coupon."); }
-                        }}>{applied ? "Remove" : "Apply"}</button></div>
-                        {applied && <p role="status" className="mt-2 text-sm">Discount ₹{applied.discountInr} · Pay ₹{feeInr}</p>}
-                      </div>}
-                      <div>
-                        <h3 className="text-base font-medium text-foreground">
-                          {isManualCheckout
-                            ? "Complete payment"
-                            : "Select a payment method"}
-                        </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {isManualCheckout
-                            ? manualQrMethod
-                              ? `Scan the payment QR code, pay ₹${feeInr}${passLabel ? ` for ${passLabel}` : ""}, then upload your payment screenshot below.`
-                              : `Pay ₹${feeInr} using one of the options below, then upload your payment screenshot.`
-                            : `Complete your ₹${feeInr} registration fee securely via Razorpay.`}
-                        </p>
-                      </div>
+                        {isMinimalRsvp && !isJamRsvp ? (
+                          <>
+                            {!hasTicketStep && !isCasaGoa ? ticketSelector : null}
 
-                      {isManualCheckout ? (
-                        <div className="space-y-3">
-                          {manualQrMethod ? (
-                            <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4 md:hidden">
-                              <p className="text-xs font-medium text-foreground">
-                                Scan this QR code to pay ₹{feeInr}
-                              </p>
-                              <img
-                                src={manualQrMethod.qrImageUrl}
-                                alt={`Payment QR for ${event.title}`}
-                                className="mx-auto mt-3 max-h-64 w-auto object-contain"
+                            {needsGuest ? (
+                              <div className="space-y-4 border border-[var(--color-border)] bg-[var(--color-background-alt)] p-4">
+                                <div>
+                                  <p className="text-sm font-medium text-foreground">
+                                    Second member details
+                                  </p>
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    Required for the 2 members ticket.
+                                  </p>
+                                </div>
+                                <Field
+                                  fieldKey="guestName"
+                                  label="Second member name"
+                                  required
+                                  error={errors.guestName}
+                                  count={form.guestName.length}
+                                  max={FIELD_LIMITS.name}
+                                >
+                                  <Input
+                                    value={form.guestName}
+                                    onChange={(e) => update("guestName", e.target.value)}
+                                    placeholder="Enter second member name"
+                                    maxLength={FIELD_LIMITS.name}
+                                    className={fieldClass}
+                                  />
+                                </Field>
+                                <Field
+                                  fieldKey="guestEmail"
+                                  label="Second member email"
+                                  required
+                                  error={errors.guestEmail}
+                                  count={form.guestEmail.length}
+                                  max={FIELD_LIMITS.email}
+                                >
+                                  <Input
+                                    type="email"
+                                    value={form.guestEmail}
+                                    onChange={(e) => update("guestEmail", e.target.value)}
+                                    placeholder="second@email.com"
+                                    maxLength={FIELD_LIMITS.email}
+                                    className={fieldClass}
+                                  />
+                                </Field>
+                                <Field
+                                  fieldKey="guestPhone"
+                                  label="Second member mobile"
+                                  required
+                                  error={errors.guestPhone}
+                                  count={form.guestPhone.length}
+                                  max={FIELD_LIMITS.phone}
+                                >
+                                  <div className="flex gap-1.5">
+                                    <span
+                                      className={cn(
+                                        fieldClass,
+                                        "inline-flex w-[3.25rem] shrink-0 items-center justify-center px-0 text-sm text-muted-foreground",
+                                      )}
+                                      aria-label="Country code +91"
+                                    >
+                                      +91
+                                    </span>
+                                    <Input
+                                      type="tel"
+                                      inputMode="numeric"
+                                      value={form.guestPhone}
+                                      onChange={(e) =>
+                                        update(
+                                          "guestPhone",
+                                          e.target.value
+                                            .replace(/\D/g, "")
+                                            .slice(0, FIELD_LIMITS.phone),
+                                        )
+                                      }
+                                      placeholder="9876543210"
+                                      maxLength={FIELD_LIMITS.phone}
+                                      className={cn(fieldClass, "min-w-0 flex-1")}
+                                    />
+                                  </div>
+                                </Field>
+                              </div>
+                            ) : null}
+                          </>
+                        ) : isJamRsvp ? null : (
+                          <>
+                            <Field
+                              fieldKey="linkedin"
+                              label="What is your LinkedIn profile URL?"
+                              required
+                              error={errors.linkedin}
+                              count={form.linkedin.length}
+                              max={FIELD_LIMITS.linkedin}
+                            >
+                              <Input
+                                value={form.linkedin}
+                                onChange={(e) => update("linkedin", e.target.value)}
+                                placeholder="https://linkedin.com/in/username"
+                                maxLength={FIELD_LIMITS.linkedin}
+                                className={fieldClass}
                               />
-                            </div>
-                          ) : null}
-                          {(paymentConfig?.methods || [])
-                            .filter((m) => m.type !== "razorpay")
-                            .map((method) => {
-                              const selected = manualProvider === method.type;
+                            </Field>
+
+                            <Field
+                              fieldKey="role"
+                              label="What best describes your role?"
+                              required
+                              error={errors.role}
+                            >
+                              <select
+                                value={form.role}
+                                onChange={(e) => update("role", e.target.value)}
+                                className={cn(
+                                  selectClass,
+                                  !form.role && "text-muted-foreground/65",
+                                )}
+                              >
+                                <option value="">Select your role</option>
+                                {roleOptions.map((role) => (
+                                  <option key={role} value={role}>
+                                    {role}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+
+                            <Field
+                              fieldKey="company"
+                              label="What is your startup or company name?"
+                              required
+                              error={errors.company}
+                              count={form.company.length}
+                              max={FIELD_LIMITS.company}
+                            >
+                              <Input
+                                value={form.company}
+                                onChange={(e) => update("company", e.target.value)}
+                                placeholder="Enter your startup or company name"
+                                maxLength={FIELD_LIMITS.company}
+                                className={fieldClass}
+                              />
+                            </Field>
+
+                            <Field
+                              fieldKey="startupStage"
+                              label="What stage is your startup or venture currently in?"
+                              required
+                              error={errors.startupStage}
+                            >
+                              <select
+                                value={form.startupStage}
+                                onChange={(e) => update("startupStage", e.target.value)}
+                                className={cn(
+                                  selectClass,
+                                  !form.startupStage && "text-muted-foreground/65",
+                                )}
+                              >
+                                <option value="">Select an option</option>
+                                {startupStages.map((stage) => (
+                                  <option key={stage} value={stage}>
+                                    {stage}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+
+                            <Field
+                              fieldKey="gtmChallenges"
+                              label="Which go-to-market challenges are most relevant to your startup today? Select 3 options."
+                              required
+                              error={errors.gtmChallenges}
+                              hint={`${form.gtmChallenges.length}/3 selected`}
+                            >
+                              <MultiSelectDropdown
+                                options={gtmChallengeOptions}
+                                selected={form.gtmChallenges}
+                                onToggle={toggleGtmChallenge}
+                                max={3}
+                                placeholder="Select 3 challenges"
+                              />
+                            </Field>
+
+                            <Field
+                              fieldKey="leaveWith"
+                              label="What are you hoping to leave this session with?"
+                              required
+                              error={errors.leaveWith}
+                            >
+                              <MultiSelectDropdown
+                                options={leaveWithOptions}
+                                selected={form.leaveWith}
+                                onToggle={toggleLeaveWith}
+                                placeholder="Select one or more"
+                              />
+                            </Field>
+
+                            <Field
+                              fieldKey="industry"
+                              label="What industry is your startup or company in?"
+                              required
+                              error={errors.industry}
+                            >
+                              <select
+                                value={form.industry}
+                                onChange={(e) => update("industry", e.target.value)}
+                                className={cn(
+                                  selectClass,
+                                  !form.industry && "text-muted-foreground/65",
+                                )}
+                              >
+                                <option value="">Select industry</option>
+                                {industries.map((industry) => (
+                                  <option key={industry} value={industry}>
+                                    {industry}
+                                  </option>
+                                ))}
+                              </select>
+                            </Field>
+                          </>
+                        )}
+                      </section>
+                    ) : null}
+
+                    {panelStep === 2 && !hasTicketStep ? (
+                      <section className="space-y-6">
+                        <div data-rsvp-field="heardAboutEvent">
+                          <Label className="text-[13px] font-medium text-foreground/90">
+                            How did you hear about this event?{" "}
+                            <span className="text-primary">*</span>
+                          </Label>
+                          <div
+                            data-rsvp-control
+                            className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+                          >
+                            {heardAboutOptions.map((option) => {
+                              const selected = form.heardAboutEvent === option;
                               return (
                                 <button
-                                  key={method.type}
+                                  key={option}
                                   type="button"
-                                  onClick={() => setManualProvider(method.type)}
+                                  onClick={() => {
+                                    update("heardAboutEvent", option);
+                                    if (option !== HEARD_ABOUT_OTHER_LABEL) {
+                                      update("heardAboutEventOther", "");
+                                    }
+                                  }}
                                   className={cn(
-                                    "w-full border border-[var(--color-border)] px-4 py-3.5 text-left transition-colors",
+                                    optionCardClass,
                                     selected
-                                      ? "bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)]"
-                                      : "bg-[var(--color-surface)]",
+                                      ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
+                                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
                                   )}
                                 >
-                                  <p className="text-sm font-medium capitalize text-foreground">
-                                    {method.label ||
-                                      method.type.replace(/_/g, " ")}
-                                  </p>
-                                  {method.upiId ? (
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                      UPI: {method.upiId}
-                                    </p>
-                                  ) : null}
-                                  {method.paymentNumber ? (
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                      Number: {method.paymentNumber}
-                                    </p>
-                                  ) : null}
-                                  {method.paymentLink ? (
-                                    <a
-                                      href={method.paymentLink}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="mt-1 block text-xs text-[var(--brand-accent)] underline"
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      Open payment link
-                                    </a>
-                                  ) : null}
-                                  {method.instructions ? (
-                                    <p className="mt-2 text-xs text-muted-foreground">
-                                      {method.instructions}
-                                    </p>
-                                  ) : null}
+                                  <span
+                                    className={cn(
+                                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                                      selected
+                                        ? "border-[var(--brand-accent)]"
+                                        : "border-[var(--color-border)]",
+                                    )}
+                                    aria-hidden
+                                  >
+                                    {selected ? (
+                                      <span className="h-2 w-2 rounded-full bg-[var(--brand-accent)]" />
+                                    ) : null}
+                                  </span>
+                                  <span className="min-w-0 text-left">{option}</span>
                                 </button>
                               );
                             })}
-                          <Field label="Payment screenshot" required>
-                            <label className="flex cursor-pointer items-center gap-3 border border-dashed border-[var(--color-border)] bg-[var(--color-background-alt)] px-4 py-3 transition-colors hover:border-[var(--brand-accent)]">
-                              <ImagePlus className="size-5 shrink-0 text-[var(--brand-accent)]" />
-                              <span className="min-w-0 text-sm text-foreground">
-                                {paymentProofName || "Upload payment proof"}
-                                <span className="mt-0.5 block text-xs text-muted-foreground">
-                                  JPG, PNG, or WebP · maximum 3 MB
-                                </span>
-                              </span>
-                              <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp"
-                                className="sr-only"
-                                onChange={(e) =>
-                                  selectPaymentProof(e.target.files?.[0])
-                                }
-                                required={!paymentProof}
-                              />
-                            </label>
-                            {paymentProof ? (
-                              <div className="relative mt-3 w-fit">
-                                <img
-                                  src={paymentProof}
-                                  alt="Selected payment proof"
-                                  className="max-h-48 w-auto border border-[var(--color-border)] object-contain"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPaymentProof("");
-                                    setPaymentProofFile(null);
-                                    setPaymentProofName("");
-                                  }}
-                                  className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full bg-black/75 text-white shadow-sm transition-colors hover:bg-black"
-                                  aria-label="Remove payment screenshot"
-                                  title="Remove image"
-                                >
-                                  <X className="size-4" aria-hidden />
-                                </button>
-                              </div>
-                            ) : null}
-                          </Field>
+                          </div>
+                          {errors.heardAboutEvent ? (
+                            <p className="mt-1.5 text-xs text-destructive">
+                              {errors.heardAboutEvent}
+                            </p>
+                          ) : null}
                         </div>
-                      ) : (
-                      <div className="overflow-hidden border border-[var(--color-border)]">
-                        {PAYMENT_OPTIONS.map((option, index) => {
-                          const Icon = option.icon;
-                          const selected = paymentMethod === option.id;
-                          return (
-                            <button
-                              key={option.id}
-                              type="button"
-                              onClick={() => setPaymentMethod(option.id)}
-                              className={cn(
-                                "flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors",
-                                index > 0 && "border-t border-[var(--color-border)]",
-                                selected
-                                  ? "bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)]"
-                                  : "bg-[var(--color-surface)] hover:bg-[var(--color-background-alt)]",
-                              )}
-                            >
-                              <span
+
+                        {form.heardAboutEvent === HEARD_ABOUT_OTHER_LABEL ? (
+                          <Field
+                            fieldKey="heardAboutEventOther"
+                            label="Please specify"
+                            required
+                            error={errors.heardAboutEventOther}
+                            count={form.heardAboutEventOther.length}
+                            max={FIELD_LIMITS.heardAboutEventOther}
+                          >
+                            <input
+                              value={form.heardAboutEventOther}
+                              onChange={(e) => update("heardAboutEventOther", e.target.value)}
+                              placeholder="Friend, newsletter, event page, etc."
+                              maxLength={FIELD_LIMITS.heardAboutEventOther}
+                              className={fieldClass}
+                            />
+                          </Field>
+                        ) : null}
+
+                        <div data-rsvp-field="lookingFor">
+                          <Label className="text-[13px] font-medium text-foreground/90">
+                            What are you looking for today? <span className="text-primary">*</span>
+                          </Label>
+                          <div
+                            data-rsvp-control
+                            className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+                          >
+                            {lookingForOptions.map((option) => {
+                              const selected = form.lookingFor.includes(option);
+                              return (
+                                <button
+                                  key={option}
+                                  type="button"
+                                  onClick={() => toggleLookingFor(option)}
+                                  className={cn(
+                                    optionCardClass,
+                                    selected
+                                      ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
+                                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      checkBoxClass,
+                                      selected
+                                        ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
+                                        : "border-[var(--color-border)]",
+                                    )}
+                                    aria-hidden
+                                  >
+                                    {selected ? (
+                                      <Check className="h-3 w-3" strokeWidth={3} />
+                                    ) : null}
+                                  </span>
+                                  {option}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {errors.lookingFor ? (
+                            <p className="mt-1.5 text-xs text-destructive">{errors.lookingFor}</p>
+                          ) : null}
+                        </div>
+
+                        <div data-rsvp-field="offerCommunity">
+                          <Label className="text-[13px] font-medium text-foreground/90">
+                            What can you offer the community?{" "}
+                            <span className="text-primary">*</span>
+                          </Label>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Skills, experience, mentoring — how you can help others.
+                          </p>
+                          <div
+                            data-rsvp-control
+                            className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+                          >
+                            {offerCommunityOptions.map((option) => {
+                              const selected = form.offerCommunity.includes(option);
+                              return (
+                                <button
+                                  key={option}
+                                  type="button"
+                                  onClick={() => toggleOfferCommunity(option)}
+                                  className={cn(
+                                    optionCardClass,
+                                    selected
+                                      ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
+                                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      checkBoxClass,
+                                      selected
+                                        ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
+                                        : "border-[var(--color-border)]",
+                                    )}
+                                    aria-hidden
+                                  >
+                                    {selected ? (
+                                      <Check className="h-3 w-3" strokeWidth={3} />
+                                    ) : null}
+                                  </span>
+                                  {option}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {errors.offerCommunity ? (
+                            <p className="mt-1.5 text-xs text-destructive">
+                              {errors.offerCommunity}
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <div data-rsvp-field="wantToMeet">
+                          <Label className="text-[13px] font-medium text-foreground/90">
+                            Who would you like to meet? <span className="text-primary">*</span>
+                          </Label>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Founders, builders, investors, operators — who should we connect you
+                            with?
+                          </p>
+                          <div
+                            data-rsvp-control
+                            className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"
+                          >
+                            {wantToMeetOptions.map((option) => {
+                              const selected = form.wantToMeet.includes(option);
+                              return (
+                                <button
+                                  key={option}
+                                  type="button"
+                                  onClick={() => toggleWantToMeet(option)}
+                                  className={cn(
+                                    optionCardClass,
+                                    selected
+                                      ? "border-[var(--brand-accent)] bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] text-foreground"
+                                      : "border-[var(--color-border)] bg-[var(--color-surface)] text-foreground/85 hover:border-[var(--brand-accent)]/35",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      checkBoxClass,
+                                      selected
+                                        ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
+                                        : "border-[var(--color-border)]",
+                                    )}
+                                    aria-hidden
+                                  >
+                                    {selected ? (
+                                      <Check className="h-3 w-3" strokeWidth={3} />
+                                    ) : null}
+                                  </span>
+                                  {option}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {errors.wantToMeet ? (
+                            <p className="mt-1.5 text-xs text-destructive">{errors.wantToMeet}</p>
+                          ) : null}
+                        </div>
+
+                        <Field
+                          label="Anything else about what you can offer? (optional)"
+                          count={form.canHelpWith.length}
+                          max={FIELD_LIMITS.canHelpWith}
+                        >
+                          <textarea
+                            value={form.canHelpWith}
+                            onChange={(e) => update("canHelpWith", e.target.value)}
+                            placeholder="A short note on skills, intros, or experience…"
+                            maxLength={FIELD_LIMITS.canHelpWith}
+                            className={textareaClass}
+                          />
+                        </Field>
+
+                        <Field
+                          label="Biggest challenge you're facing"
+                          count={form.biggestChallenge.length}
+                          max={FIELD_LIMITS.biggestChallenge}
+                        >
+                          <textarea
+                            value={form.biggestChallenge}
+                            onChange={(e) => update("biggestChallenge", e.target.value)}
+                            placeholder="Hiring, pricing, distribution, fundraising…"
+                            maxLength={FIELD_LIMITS.biggestChallenge}
+                            className={textareaClass}
+                          />
+                        </Field>
+
+                        <div className="space-y-3">
+                          <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+                            <div className="flex items-start gap-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  update("joinWhatsapp", !form.joinWhatsapp);
+                                }}
                                 className={cn(
                                   checkBoxClass,
-                                  selected
-                                    ? "border-[var(--brand-accent)]"
-                                    : "border-[var(--color-border)]",
+                                  "mt-0.5",
+                                  form.joinWhatsapp
+                                    ? "border-[var(--brand-accent)] bg-[var(--brand-accent)] text-white"
+                                    : "border-[var(--color-border)] bg-[var(--color-surface)]",
                                 )}
-                                aria-hidden
+                                aria-pressed={form.joinWhatsapp}
+                                aria-label="Join our WhatsApp Community"
                               >
-                                {selected ? (
-                                  <span className="h-2 w-2 bg-[var(--brand-accent)]" />
+                                {form.joinWhatsapp ? (
+                                  <Check className="h-3 w-3" strokeWidth={3} />
                                 ) : null}
-                              </span>
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[var(--color-border)] bg-[var(--color-background-alt)] text-[var(--brand-accent)]">
-                                <Icon className="h-4 w-4" strokeWidth={1.75} />
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-medium text-foreground">
-                                  {option.label}
-                                </span>
-                                <span className="mt-0.5 block break-words text-xs text-muted-foreground">
-                                  {option.hint}
-                                </span>
-                              </span>
-                              {option.id === "card" ? (
-                                <span className="hidden text-[11px] font-medium text-[var(--brand-accent)] sm:inline">
-                                  via Razorpay
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      )}
+                              </button>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-medium text-foreground">
+                                  Join our WhatsApp Community?
+                                </p>
+                                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                  Get meetup updates and connect with other founders.
+                                </p>
+                                <a
+                                  href={links.community}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  onClick={() => update("joinWhatsapp", true)}
+                                  className="mt-2.5 inline-flex items-center gap-2 border border-[var(--brand-accent)]/30 bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)] px-3 py-1.5 text-xs font-medium text-[var(--brand-accent)] transition-colors hover:bg-[color-mix(in_oklab,var(--brand-accent)_12%,transparent)]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  Open community invite
+                                </a>
+                              </div>
+                            </div>
+                          </div>
 
-                    </section>
-                  ) : null}
+                          <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+                            <CheckboxRow
+                              checked={form.subscribeUpdates}
+                              onChange={(checked) => update("subscribeUpdates", checked)}
+                              label="Subscribe to monthly updates?"
+                            />
+                          </div>
+                        </div>
+
+                        <Field
+                          label="Any questions?"
+                          count={form.questions.length}
+                          max={FIELD_LIMITS.questions}
+                        >
+                          <textarea
+                            value={form.questions}
+                            onChange={(e) => update("questions", e.target.value)}
+                            placeholder="Anything else we should know…"
+                            maxLength={FIELD_LIMITS.questions}
+                            className={textareaClass}
+                          />
+                        </Field>
+                      </section>
+                    ) : null}
+
+                    {panelStep === 3 ? (
+                      <section className="space-y-5">
+                        <div>
+                          <h3 className="text-base font-medium text-foreground">
+                            {isManualCheckout ? "Complete payment" : "Continue with Razorpay"}
+                          </h3>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {isManualCheckout
+                              ? manualQrMethod
+                                ? `Scan the payment QR code, pay ₹${feeInr}${passLabel ? ` for ${passLabel}` : ""}, then upload your payment screenshot below.`
+                                : `Pay ₹${feeInr} using one of the options below, then upload your payment screenshot.`
+                              : `Choose your payment method in the Razorpay dialog. Total payable: ₹${feeInr.toLocaleString("en-IN")}.`}
+                          </p>
+                        </div>
+
+                        {isManualCheckout ? (
+                          <div className="space-y-3">
+                            {manualQrMethod ? (
+                              <div className="border border-[var(--color-border)] bg-[var(--color-surface)] p-4 md:hidden">
+                                <p className="text-xs font-medium text-foreground">
+                                  Scan this QR code to pay ₹{feeInr}
+                                </p>
+                                <img
+                                  src={manualQrMethod.qrImageUrl}
+                                  alt={`Payment QR for ${event.title}`}
+                                  className="mx-auto mt-3 max-h-64 w-auto object-contain"
+                                />
+                              </div>
+                            ) : null}
+                            {(paymentConfig?.methods || [])
+                              .filter((m) => m.type !== "razorpay")
+                              .map((method) => {
+                                const selected = manualProvider === method.type;
+                                return (
+                                  <button
+                                    key={method.type}
+                                    type="button"
+                                    onClick={() => setManualProvider(method.type)}
+                                    className={cn(
+                                      "w-full border border-[var(--color-border)] px-4 py-3.5 text-left transition-colors",
+                                      selected
+                                        ? "bg-[color-mix(in_oklab,var(--brand-accent)_8%,transparent)]"
+                                        : "bg-[var(--color-surface)]",
+                                    )}
+                                  >
+                                    <p className="text-sm font-medium capitalize text-foreground">
+                                      {method.label || method.type.replace(/_/g, " ")}
+                                    </p>
+                                    {method.upiId ? (
+                                      <p className="mt-1 text-xs text-muted-foreground">
+                                        UPI: {method.upiId}
+                                      </p>
+                                    ) : null}
+                                    {method.paymentNumber ? (
+                                      <p className="mt-1 text-xs text-muted-foreground">
+                                        Number: {method.paymentNumber}
+                                      </p>
+                                    ) : null}
+                                    {method.paymentLink ? (
+                                      <a
+                                        href={method.paymentLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-1 block text-xs text-[var(--brand-accent)] underline"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        Open payment link
+                                      </a>
+                                    ) : null}
+                                    {method.instructions ? (
+                                      <p className="mt-2 text-xs text-muted-foreground">
+                                        {method.instructions}
+                                      </p>
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            <Field label="Payment screenshot" required>
+                              <label className="flex cursor-pointer items-center gap-3 border border-dashed border-[var(--color-border)] bg-[var(--color-background-alt)] px-4 py-3 transition-colors hover:border-[var(--brand-accent)]">
+                                <ImagePlus className="size-5 shrink-0 text-[var(--brand-accent)]" />
+                                <span className="min-w-0 text-sm text-foreground">
+                                  {paymentProofName || "Upload payment proof"}
+                                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                                    JPG, PNG, or WebP · maximum 3 MB
+                                  </span>
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  className="sr-only"
+                                  onChange={(e) => selectPaymentProof(e.target.files?.[0])}
+                                  required={!paymentProof}
+                                />
+                              </label>
+                              {paymentProof ? (
+                                <div className="relative mt-3 w-fit">
+                                  <img
+                                    src={paymentProof}
+                                    alt="Selected payment proof"
+                                    className="max-h-48 w-auto border border-[var(--color-border)] object-contain"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPaymentProof("");
+                                      setPaymentProofFile(null);
+                                      setPaymentProofName("");
+                                    }}
+                                    className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full bg-black/75 text-white shadow-sm transition-colors hover:bg-black"
+                                    aria-label="Remove payment screenshot"
+                                    title="Remove image"
+                                  >
+                                    <X className="size-4" aria-hidden />
+                                  </button>
+                                </div>
+                              ) : null}
+                            </Field>
+                          </div>
+                        ) : (
+                          <div className="checkout-provider-note" role="note">
+                            <LockKeyhole className="size-5 shrink-0" aria-hidden />
+                            <div>
+                              <p>Choose your payment method in Razorpay</p>
+                              <span>
+                                Available payment options will appear in the secure checkout dialog.
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    ) : null}
                   </div>
                 </div>
 
-                <footer className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 sm:px-6 sm:py-3.5">
-                  {hasTicketStep && step === 1 ? (
-                    <div className="flex items-center justify-between gap-3 text-sm md:hidden">
-                      <span className="min-w-0 truncate text-muted-foreground">
-                        {multi
-                          ? `${lines.reduce((sum, line) => sum + line.quantity, 0)} tickets · ${guests} guests`
-                          : passLabel || "Select a ticket"}
-                        <span className="block font-semibold text-foreground">
-                          ₹{feeInr.toLocaleString("en-IN")}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={goNext}
-                        className={cn(btnPrimaryClass, "min-h-10 shrink-0 px-4")}
-                      >
-                        Continue
-                        <ArrowRight className="size-3.5" aria-hidden />
-                      </button>
-                    </div>
-                  ) : null}
-                  <div
-                    className={cn(
-                      "flex min-w-0 items-stretch gap-2 sm:gap-3",
-                      hasTicketStep && step === 1 && "hidden md:flex",
-                    )}
-                  >
+                <footer className="checkout-form-footer">
+                  <div className="flex min-w-0 items-stretch gap-3">
                     {step === 2 || step === 3 ? (
                       <button
                         type="button"
                         onClick={() =>
                           moveToStep(
                             step === 3
-                              ? (hasTicketStep ? 2 : isMinimalRsvp || isJamRsvp ? 1 : 2)
+                              ? hasTicketStep
+                                ? 2
+                                : isMinimalRsvp || isJamRsvp
+                                  ? 1
+                                  : 2
                               : 1,
                           )
                         }
                         className={cn(btnSecondaryClass, "shrink-0 px-3 sm:px-5")}
                       >
-                        <ArrowLeft
-                          className="size-3.5"
-                          strokeWidth={1.75}
-                          aria-hidden
-                        />
+                        <ArrowLeft className="size-3.5" strokeWidth={1.75} aria-hidden />
                         Back
                       </button>
-                    ) : (
-                      <span />
-                    )}
+                    ) : null}
                     {step === 1 ? (
                       <button
                         type="button"
                         onClick={goNext}
-                        className={cn(btnPrimaryClass, "min-w-0 flex-1 px-3 sm:flex-none sm:px-6")}
+                        disabled={submitting}
+                        className={cn(btnPrimaryClass, "min-w-0 flex-1")}
                       >
-                        {isMinimalRsvp || isJamRsvp
-                          ? hasTicketStep
-                            ? "Continue to details"
-                            : "Continue to payment"
-                          : "Next step"}
-                        <ArrowRight
-                          className="size-3.5 shrink-0"
-                          strokeWidth={1.75}
-                          aria-hidden
-                        />
+                        {submitting ? (
+                          <>
+                            <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+                            <span>Opening checkout…</span>
+                          </>
+                        ) : (
+                          <>
+                            {isMinimalRsvp || isJamRsvp
+                              ? hasTicketStep
+                                ? "Continue to details"
+                                : "Continue to payment"
+                              : "Continue"}
+                            <ArrowRight
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden
+                            />
+                          </>
+                        )}
                       </button>
                     ) : step === 2 ? (
                       <button
                         type="button"
                         onClick={goToPayment}
-                        className={cn(btnPrimaryClass, "min-w-0 flex-1 px-3 sm:flex-none sm:px-6")}
+                        disabled={submitting}
+                        className={cn(btnPrimaryClass, "min-w-0 flex-1")}
                       >
-                        {hasTicketStep ? "Continue to payment" : "Next step"}
-                        <ArrowRight
-                          className="size-3.5 shrink-0"
-                          strokeWidth={1.75}
-                          aria-hidden
-                        />
+                        {submitting ? (
+                          <>
+                            <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+                            <span>Opening checkout…</span>
+                          </>
+                        ) : (
+                          <>
+                            Continue to payment
+                            <ArrowRight
+                              className="size-3.5 shrink-0"
+                              strokeWidth={1.75}
+                              aria-hidden
+                            />
+                          </>
+                        )}
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => void payAndRegister()}
-                        disabled={
-                          submitting ||
-                          (isManualCheckout && !paymentProofFile)
-                        }
-                        className={cn(
-                          btnPrimaryClass,
-                          "min-w-0 flex-1 px-3 text-[13px] sm:flex-none sm:px-6 sm:text-sm",
-                        )}
+                        disabled={submitting || (isManualCheckout && !paymentProofFile)}
+                        className={cn(btnPrimaryClass, "min-w-0 flex-1")}
                       >
                         {submitting ? (
                           <>
@@ -2177,9 +2147,7 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
                               aria-hidden
                             />
                             <span className="truncate">
-                              {isManualCheckout
-                                ? "Submitting…"
-                                : "Opening checkout…"}
+                              {isManualCheckout ? "Submitting…" : "Opening checkout…"}
                             </span>
                           </>
                         ) : (
@@ -2201,163 +2169,136 @@ export function BookingForm({ event, initialTicketId }: { event: Meetup; initial
                       </button>
                     )}
                   </div>
+                  {step === 3 ? (
+                    <p className="checkout-payment-note">
+                      <LockKeyhole className="size-3.5 shrink-0" aria-hidden />
+                      {isManualCheckout
+                        ? "Payment proof is reviewed by the event organizer."
+                        : "Payments are processed securely by Razorpay."}
+                    </p>
+                  ) : null}
+                  <p className="checkout-support-note">
+                    Need help? <a href={`mailto:${links.email}`}>Contact support</a>
+                  </p>
                 </footer>
               </form>
-            </div>
+            </section>
 
-            <aside className="hidden min-h-0 flex-col overflow-y-auto bg-secondary/40 md:col-span-4 md:flex">
-              <div className="flex min-h-0 flex-col px-7 py-8 lg:px-8 lg:py-10">
-                {step === 3 || hasTicketStep ? (
-                  <>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
-                      Booking summary
-                    </p>
-                    <h3 className="mt-4 font-display text-[1.45rem] leading-snug tracking-tight text-foreground">
-                      {event.title}
-                    </h3>
-                    <div className="mt-6 space-y-3 text-sm">
-                      {multi && <p className="text-sm text-muted-foreground">{lines.reduce((sum, line) => sum + line.quantity, 0)} passes · {guests} guests</p>}
-                      {multi ? lines.map(({ticket, quantity}) => <div key={ticket.id} className="flex justify-between gap-3"><span>{ticket.label} × {quantity}</span><span>₹{(ticket.amountInr * quantity).toLocaleString("en-IN")}</span></div>) : (
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">
-                          {passLabel
-                            ? passLabel
-                            : "Event Pass × 1"}
-                        </span>
-                        <span className="font-medium text-foreground">
-                          ₹{subtotal}
-                        </span>
-                      </div>
-                      )}
-                      {applied && <div className="flex justify-between text-emerald-700"><span>{couponCode} discount</span><span>−₹{applied.discountInr}</span></div>}
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">Sub total</span>
-                        <span className="font-medium text-foreground">
-                          ₹{subtotal}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-                        <span className="font-medium text-foreground">Total</span>
-                        <span className="font-display text-2xl text-foreground">
-                          ₹{feeInr}
-                        </span>
-                      </div>
-                    </div>
-                    {step === 3 && isManualCheckout && manualQrMethod ? (
-                      <div className="mt-6 hidden border border-border/70 bg-card p-4 text-center md:block">
-                        <p className="text-xs font-medium text-foreground">
-                          Scan to pay ₹{feeInr}
-                        </p>
-                        <img
-                          src={manualQrMethod.qrImageUrl}
-                          alt={`Payment QR for ${event.title}`}
-                          className="mx-auto mt-3 max-h-64 w-auto object-contain"
-                        />
-                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                          Complete the payment, then upload the payment
-                          screenshot in the form.
-                        </p>
-                      </div>
-                    ) : null}
-                    <div className="mt-6 flex items-start gap-2.5 rounded-none border border-border/70 bg-card/80 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
-                      <Info
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
-                        strokeWidth={1.75}
-                      />
-                      <p>
-                        {isManualCheckout
-                          ? "Your registration will remain under review until the organizer verifies your payment proof."
-                          : "We do not store your card details or financial information. Payments are processed securely by Razorpay."}
-                      </p>
-                    </div>
-                    <p className="mt-auto pt-10 text-xs leading-relaxed text-muted-foreground">
-                      By proceeding, you agree to share registration details with
-                      {event.organization?.name || event.title} for event
-                      coordination.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
-                      Event summary
-                    </p>
-                    <div className="mt-5 flex h-[4.75rem] w-[4.75rem] flex-col items-center justify-center rounded-none bg-card px-1 text-center shadow-sm ring-1 ring-border/80">
-                      {dateConfirmed ? (
-                        <>
-                          <span className="text-[11px] font-medium uppercase tracking-wider text-primary">
-                            {monthShort}
-                          </span>
-                          <span className="font-display text-3xl leading-none text-foreground">
-                            {dayNum}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-[9px] font-semibold uppercase leading-[1.2] tracking-[0.06em] text-foreground">
-                          To be confirmed
-                        </span>
-                      )}
-                    </div>
-                    <span className="mt-5 inline-flex w-fit rounded-none bg-primary/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-primary">
-                      Registration open
+            <aside className="checkout-summary-card order-1 md:order-2">
+              {eventArtwork ? (
+                <div className="checkout-poster">
+                  <img src={eventArtwork} alt={`${event.title} event poster`} />
+                </div>
+              ) : null}
+              <p className="checkout-summary-kicker">Your booking</p>
+              <h2 className="checkout-event-title">{event.title}</h2>
+              {event.blurb ? <p className="checkout-event-subtitle">{event.blurb}</p> : null}
+
+              <ul className="checkout-event-meta">
+                <li>
+                  <CalendarDays className="size-4" aria-hidden />
+                  <span>{meetupDateLabel(event)}</span>
+                </li>
+                <li>
+                  <Clock className="size-4" aria-hidden />
+                  <span>{event.time}</span>
+                </li>
+                <li>
+                  <MapPin className="size-4" aria-hidden />
+                  <span>
+                    {event.venue}
+                    {event.space ? ` · ${event.space}` : ""}
+                  </span>
+                </li>
+                <li>
+                  <MapPin className="size-4" aria-hidden />
+                  <span>{event.address || event.city}</span>
+                </li>
+              </ul>
+
+              <section className="checkout-order-summary" aria-labelledby="checkout-order-title">
+                <div className="checkout-order-summary-header">
+                  <h3 id="checkout-order-title">Order summary</h3>
+                  {multi ? (
+                    <button
+                      type="button"
+                      className="checkout-edit-passes"
+                      onClick={() => setTicketEditorOpen(true)}
+                      aria-label="Edit tickets and quantities"
+                    >
+                      <PencilLine className="size-4" aria-hidden />
+                      <span>Edit</span>
+                    </button>
+                  ) : null}
+                </div>
+                {orderLines.length === 0 ? (
+                  <p className="checkout-order-empty">No passes selected yet.</p>
+                ) : null}
+                {orderLines.map((line) => (
+                  <div className="checkout-order-line" key={line.id}>
+                    <span>
+                      {line.label}
+                      <small>
+                        {line.quantity} {line.quantity === 1 ? "pass" : "passes"} · {line.guests}{" "}
+                        {line.guests === 1 ? "guest" : "guests"}
+                      </small>
                     </span>
-                    <h3 className="mt-3 font-display text-[1.65rem] leading-snug tracking-tight text-foreground">
-                      {event.title}
-                    </h3>
-                    <ul className="mt-6 space-y-3.5 text-sm text-muted-foreground">
-                      <li className="flex items-start gap-2.5">
-                        <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
-                        <span>
-                          <span className="block text-[11px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                            Date
-                          </span>
-                          <span className="font-medium text-foreground">{meetupDateLabel(event)}</span>
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
-                        <span>
-                          <span className="block text-[11px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                            Time
-                          </span>
-                          <span className="font-medium text-foreground">
-                            {dateConfirmed && weekday ? `${weekday} · ${event.time}` : event.time}
-                          </span>
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
-                        <span>
-                          <span className="block text-[11px] uppercase tracking-[0.12em] text-muted-foreground/80">
-                            Venue
-                          </span>
-                          <span className="font-medium text-foreground">
-                            {event.venue}
-                            {event.space ? ` · ${event.space}` : ""}
-                          </span>
-                          {event.address ? (
-                            <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                              {event.address}
-                            </span>
-                          ) : (
-                            <span className="mt-0.5 block text-xs text-muted-foreground">
-                              {event.city}
-                            </span>
-                          )}
-                        </span>
-                      </li>
-                    </ul>
-                    <p className="mt-auto pt-10 text-xs text-muted-foreground">
-                      {isCasaGoa ? "Passes from ₹3,999 · Limited to 70 guests · New Year's Eve celebration" : <>₹{feeInr} registration ·{" "}
-                      {typeof event.seats === "number" ? `${event.seats} seats` : "Limited seats"}
-                      {isMinimalRsvp ? " · Live music evening" : " · No pitching"}</>}
-                    </p>
+                    <span>₹{line.amountInr.toLocaleString("en-IN")}</span>
+                  </div>
+                ))}
+                {applied ? (
+                  <>
+                    <div className="checkout-order-line">
+                      <span>Subtotal</span>
+                      <span>₹{subtotal.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="checkout-order-line text-emerald-700">
+                      <span>{couponCode} discount</span>
+                      <span>−₹{applied.discountInr.toLocaleString("en-IN")}</span>
+                    </div>
                   </>
-                )}
-              </div>
+                ) : null}
+                <div className="checkout-order-total">
+                  <span>Total payable</span>
+                  <strong>₹{feeInr.toLocaleString("en-IN")}</strong>
+                </div>
+              </section>
+
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                Booking details are shared with {event.organization?.name || event.title} for event
+                coordination.
+              </p>
             </aside>
           </div>
-        )}
-      </div>
+        </>
+      )}
+      <Dialog open={ticketEditorOpen} onOpenChange={setTicketEditorOpen}>
+        <DialogContent className="checkout-ticket-dialog w-[calc(100%-24px)] max-w-[460px] gap-5 p-5 sm:p-6">
+          <DialogHeader className="pr-8">
+            <DialogTitle className="text-xl">Your tickets</DialogTitle>
+            <DialogDescription>
+              Adjust pass types and quantities before continuing.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="checkout-ticket-editor">{ticketSelector}</div>
+          <div className="checkout-ticket-editor-total">
+            <span>
+              {selectedPassCount} {selectedPassCount === 1 ? "pass" : "passes"} · {guests}{" "}
+              {guests === 1 ? "guest" : "guests"}
+            </span>
+            <strong>₹{feeInr.toLocaleString("en-IN")}</strong>
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              className={cn(btnPrimaryClass, "w-full sm:w-auto")}
+              onClick={() => setTicketEditorOpen(false)}
+            >
+              Done
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
@@ -2393,86 +2334,58 @@ function CheckboxRow({
   );
 }
 
-function MobileEventSummary({
-  event,
-  monthShort,
-  dayNum,
-  weekday,
-  dateConfirmed,
-}: {
-  event: Meetup;
-  monthShort?: string;
-  dayNum?: number;
-  weekday?: string;
-  dateConfirmed: boolean;
-}) {
-  return (
-    <div className="mb-6 flex gap-3 rounded-none border border-border/80 bg-secondary/30 p-3 md:hidden">
-      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-none bg-card text-center ring-1 ring-border/80">
-        {dateConfirmed ? (
-          <>
-            <span className="text-[9px] font-medium uppercase tracking-wider text-primary">
-              {monthShort}
-            </span>
-            <span className="font-display text-xl leading-none text-foreground">{dayNum}</span>
-          </>
-        ) : (
-          <span className="px-1 text-center text-[8px] font-semibold uppercase leading-[1.15] tracking-[0.05em] text-foreground">
-            To be confirmed
-          </span>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{event.title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {dateConfirmed && weekday ? `${weekday} · ${event.time}` : event.time}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {event.space ? `${event.venue} · ${event.space}` : `${event.venue}, ${event.city}`}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function Stepper({
   step,
   minimal = false,
   ticketFlow = false,
+  showPaymentStep = true,
 }: {
   step: 1 | 2 | 3;
   minimal?: boolean;
   ticketFlow?: boolean;
+  showPaymentStep?: boolean;
 }) {
   if (ticketFlow) {
     return (
-      <ol className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto text-xs sm:mt-5 sm:gap-3 sm:text-sm">
+      <ol className="checkout-progress">
         <StepItem n={1} label="Select tickets" active={step === 1} done={step > 1} />
-        <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
+        <span className="checkout-progress-line" aria-hidden />
         <StepItem n={2} label="Your details" active={step === 2} done={step > 2} />
-        <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
-        <StepItem n={3} label="Payment" active={step === 3} done={false} />
+        {showPaymentStep ? (
+          <>
+            <span className="checkout-progress-line" aria-hidden />
+            <StepItem n={3} label="Payment" active={step === 3} done={false} />
+          </>
+        ) : null}
       </ol>
     );
   }
 
   if (minimal) {
     return (
-      <ol className="mt-4 flex min-w-0 items-center gap-1.5 overflow-x-auto text-sm sm:mt-5 sm:gap-3">
-        <StepItem n={1} label="Details" active={step === 1} done={step > 1} />
-        <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
-        <StepItem n={2} label="Payment" active={step === 3} done={false} />
+      <ol className="checkout-progress">
+        <StepItem n={1} label="Your details" active={step === 1} done={step > 1} />
+        {showPaymentStep ? (
+          <>
+            <span className="checkout-progress-line" aria-hidden />
+            <StepItem n={2} label="Payment" active={step === 3} done={false} />
+          </>
+        ) : null}
       </ol>
     );
   }
 
   return (
-    <ol className="mt-4 flex min-w-0 items-center gap-1.5 overflow-x-auto text-sm sm:mt-5 sm:gap-3">
+    <ol className="checkout-progress">
       <StepItem n={1} label="Your details" active={step === 1} done={step > 1} />
-      <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
-      <StepItem n={2} label="Your goals" active={step === 2} done={step > 2} />
-      <span className="h-px min-w-3 flex-1 bg-[var(--color-border)] sm:max-w-8" aria-hidden />
-      <StepItem n={3} label="Payment" active={step === 3} done={false} />
+      <span className="checkout-progress-line" aria-hidden />
+      <StepItem n={2} label="About you" active={step === 2} done={step > 2} />
+      {showPaymentStep ? (
+        <>
+          <span className="checkout-progress-line" aria-hidden />
+          <StepItem n={3} label="Payment" active={step === 3} done={false} />
+        </>
+      ) : null}
     </ol>
   );
 }
@@ -2490,28 +2403,23 @@ function StepItem({
 }) {
   return (
     <li
+      aria-current={active ? "step" : undefined}
       className={cn(
-        "flex shrink-0 items-center gap-1.5 sm:gap-2",
+        "checkout-progress-step",
         active || done ? "text-foreground" : "text-muted-foreground",
       )}
     >
       <span
         className={cn(
-          "flex h-6 w-6 items-center justify-center rounded-none text-[11px] font-medium transition-colors duration-300",
-          done && "bg-[var(--brand-accent)] text-white",
+          "checkout-progress-number",
+          done && "bg-[var(--brand-accent-soft)] text-[var(--brand-accent)]",
           active && !done && "bg-[var(--brand-accent)] text-white",
           !active && !done && "border border-[var(--color-border)] bg-[var(--color-surface)]",
         )}
       >
         {done ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : `0${n}`}
       </span>
-      <span
-        className={cn(
-          "text-xs font-medium transition-colors duration-300 sm:text-sm",
-          active && "text-[var(--brand-accent)]",
-          !active && "max-sm:sr-only",
-        )}
-      >
+      <span className={cn("checkout-progress-label", active && "text-[var(--brand-accent)]")}>
         {label}
       </span>
     </li>
@@ -2540,7 +2448,9 @@ function ProcessingView() {
           >
             <circle
               className="opacity-20"
-              cx="12" cy="12" r="10"
+              cx="12"
+              cy="12"
+              r="10"
               stroke="currentColor"
               strokeWidth="3"
             />
@@ -2571,61 +2481,78 @@ function SuccessView({
   event,
   registrantName,
   pendingReview,
+  selectedPasses,
+  subtotalAmountInr,
+  discountAmountInr,
+  totalAmountInr,
 }: {
   event: Meetup;
   registrantName: string;
   pendingReview: boolean;
+  selectedPasses: {
+    id: string;
+    label: string;
+    quantity: number;
+    guests: number;
+    amountInr: number;
+  }[];
+  subtotalAmountInr: number;
+  discountAmountInr: number;
+  totalAmountInr: number;
 }) {
   const dateConfirmed = isMeetupDateConfirmed(event);
-  const day = dateConfirmed ? new Date(event.dateISO + "T12:00:00") : null;
-  const dayNum = day?.getDate();
-  const monthShort = day
-    ?.toLocaleDateString("en-IN", { month: "short" })
-    .toUpperCase();
 
   const badgeSearch = {
     event: event.slug,
-    ...(registrantName.trim()
-      ? { name: registrantName.trim() }
-      : {}),
+    ...(registrantName.trim() ? { name: registrantName.trim() } : {}),
   };
 
   const eventCard = (
-    <div className="h-full w-full overflow-hidden rounded-none border border-border/70 bg-background/90 text-left shadow-[0_16px_36px_-26px_rgba(0,0,0,0.35)]">
-      <div className="flex items-center justify-center gap-2 border-b border-border/70 bg-primary px-4 py-3 text-primary-foreground">
-        {dateConfirmed ? (
-          <>
-            <span className="text-[11px] font-medium uppercase tracking-[0.14em]">
-              {monthShort}
-            </span>
-            <span className="font-display text-xl leading-none">{dayNum}</span>
-          </>
-        ) : (
-          <span className="text-[10px] font-medium uppercase tracking-[0.1em]">
-            To be confirmed
-          </span>
-        )}
-      </div>
-      <div className="divide-y divide-border/70">
-        <SuccessMeta
-          icon={CalendarDays}
-          label="Event"
-          value={event.title}
-          hint={meetupDateLabel(event)}
-        />
+    <section className="checkout-success-event">
+      <p className="checkout-summary-kicker">Event details</p>
+      <h3 className="checkout-event-title">{event.title}</h3>
+      <div className="checkout-success-meta">
+        <SuccessMeta icon={CalendarDays} label="Date" value={meetupDateLabel(event)} />
+        <SuccessMeta icon={Clock} label="Time" value={event.time} />
         <SuccessMeta
           icon={MapPin}
-          label="Location"
-          value={
-            event.space
-              ? `${event.venue} · ${event.space}`
-              : `${event.venue}, ${event.city}`
-          }
-          hint={event.address}
+          label="Venue"
+          value={event.space ? `${event.venue} · ${event.space}` : event.venue}
+          hint={event.address || event.city}
         />
-        <SuccessMeta icon={Clock} label="Time" value={event.time} />
       </div>
-    </div>
+      <div className="checkout-success-order">
+        <h4>Booked passes</h4>
+        {selectedPasses.map((pass) => (
+          <div className="checkout-order-line" key={pass.id}>
+            <span>
+              {pass.label}
+              <small>
+                {pass.quantity} {pass.quantity === 1 ? "pass" : "passes"} · {pass.guests}{" "}
+                {pass.guests === 1 ? "guest" : "guests"}
+              </small>
+            </span>
+            <span>₹{pass.amountInr.toLocaleString("en-IN")}</span>
+          </div>
+        ))}
+        {discountAmountInr > 0 ? (
+          <>
+            <div className="checkout-order-line">
+              <span>Subtotal</span>
+              <span>₹{subtotalAmountInr.toLocaleString("en-IN")}</span>
+            </div>
+            <div className="checkout-order-line text-emerald-700">
+              <span>Discount</span>
+              <span>−₹{discountAmountInr.toLocaleString("en-IN")}</span>
+            </div>
+          </>
+        ) : null}
+        <div className="checkout-order-total">
+          <span>{pendingReview ? "Amount submitted" : "Total paid"}</span>
+          <strong>₹{totalAmountInr.toLocaleString("en-IN")}</strong>
+        </div>
+      </div>
+    </section>
   );
 
   const actions = (
@@ -2664,89 +2591,36 @@ function SuccessView({
   );
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,color-mix(in_oklab,var(--saffron)_14%,transparent),transparent_52%),radial-gradient(ellipse_at_85%_100%,color-mix(in_oklab,var(--terracotta)_8%,transparent),transparent_50%)]"
-      />
-
-      <div className="relative px-4 pb-5 pt-12 sm:px-6 sm:pb-6 sm:pt-14">
-        {/* Desktop: copy + actions | card · Mobile: header, then card | actions */}
-        <div className="grid gap-4 md:grid-cols-2 md:items-stretch md:gap-6">
-          <div className="flex min-w-0 flex-col">
-            <div className="flex flex-col items-center text-center md:items-start md:text-left">
-              <div className="mb-2.5 inline-flex items-center gap-2.5">
-                <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute inset-0 animate-[hero-pulse_2.4s_ease-in-out_infinite] rounded-none",
-                      pendingReview ? "bg-amber-500/20" : "bg-primary/20",
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "relative flex h-9 w-9 items-center justify-center rounded-none text-white",
-                      pendingReview ? "bg-amber-600" : "bg-primary",
-                    )}
-                  >
-                    {pendingReview ? (
-                      <Clock className="h-4 w-4" strokeWidth={2.2} />
-                    ) : (
-                      <Check className="h-4 w-4" strokeWidth={2.5} />
-                    )}
-                  </span>
-                </span>
-                <p
-                  className={cn(
-                    "text-[10px] font-medium uppercase tracking-[0.18em] sm:text-[11px]",
-                    pendingReview ? "text-amber-700" : "text-primary",
-                  )}
-                >
-                  {pendingReview ? "Under review" : "Confirmed"}
-                </p>
-              </div>
-              <h2 className="font-display text-[1.45rem] leading-tight tracking-tight text-foreground sm:text-[1.7rem]">
-                {pendingReview
-                  ? "Your application is under review"
-                  : "You’re Registered!"}
-              </h2>
-              <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted-foreground sm:text-sm">
-                {pendingReview
-                  ? "We received your application and payment proof. Our team will verify the payment before confirming your seat. We’ve also sent you an email."
-                  : "Seat locked in. Create a badge, join WhatsApp, and save the date."}
-              </p>
-            </div>
-
-            {/* Actions are available only after payment is confirmed. */}
-            {!pendingReview ? (
-              <div className="mt-auto hidden pt-5 md:block">{actions}</div>
-            ) : null}
-            <p className="mt-3 hidden items-center gap-2 text-left text-[12px] text-muted-foreground md:inline-flex">
-              <Mail className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={1.75} />
-              {pendingReview
-                ? "Confirmation will be emailed after payment verification."
-                : "Confirmation + badge link sent to your email."}
-            </p>
+    <section className="checkout-success">
+      <div className="checkout-success-grid">
+        <div className="checkout-success-copy">
+          <div className={cn("checkout-success-icon", pendingReview && "is-pending")}>
+            {pendingReview ? (
+              <Clock className="size-5" strokeWidth={2} aria-hidden />
+            ) : (
+              <Check className="size-5" strokeWidth={2.5} aria-hidden />
+            )}
           </div>
-
-          {/* Card + actions — stacked on mobile, side-by-side on desktop */}
-          <div className="flex min-w-0 flex-col gap-3 md:contents">
-            <div className="min-w-0">{eventCard}</div>
-            {!pendingReview ? (
-              <div className="min-w-0 md:hidden">{actions}</div>
-            ) : null}
-          </div>
+          <p className={cn("checkout-success-status", pendingReview && "is-pending")}>
+            {pendingReview ? "Under review" : "Confirmed"}
+          </p>
+          <h2>{pendingReview ? "Your application is under review" : "You're on the list!"}</h2>
+          <p className="checkout-success-description">
+            {pendingReview
+              ? "We received your application and payment proof. Our team will verify the payment before confirming your seat."
+              : "Your booking is confirmed. We look forward to seeing you."}
+          </p>
+          <p className="checkout-confirmation-email">
+            <Mail className="size-4 shrink-0" aria-hidden />
+            {pendingReview
+              ? "Confirmation will be emailed after payment verification."
+              : "Confirmation and your badge link have been sent to your email."}
+          </p>
+          {!pendingReview ? <div className="checkout-success-actions">{actions}</div> : null}
         </div>
-
-        <p className="mt-3.5 flex items-center justify-center gap-2 text-center text-[11px] text-muted-foreground md:hidden">
-          <Mail className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={1.75} />
-          {pendingReview
-            ? "Confirmation will be emailed after payment verification."
-            : "Confirmation + badge link sent to your email."}
-        </p>
+        {eventCard}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -2762,16 +2636,14 @@ function SuccessMeta({
   hint?: string;
 }) {
   return (
-    <div className="flex items-start justify-center gap-2.5 px-4 py-3.5 text-center">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-none bg-primary/10 text-primary">
+    <div className="checkout-success-meta-row">
+      <span className="checkout-success-meta-icon">
         <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
       </span>
-      <div className="min-w-0 flex-1 text-left">
-        <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {label}
-        </p>
-        <p className="mt-0.5 text-sm font-medium leading-snug text-foreground">{value}</p>
-        {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
+      <div className="min-w-0 flex-1">
+        <p>{label}</p>
+        <span>{value}</span>
+        {hint ? <small>{hint}</small> : null}
       </div>
     </div>
   );
@@ -2914,10 +2786,7 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={cn("space-y-1.5", className)}
-      data-rsvp-field={fieldKey}
-    >
+    <div className={cn("space-y-1.5", className)} data-rsvp-field={fieldKey}>
       <div className="flex items-start justify-between gap-3">
         <Label className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-foreground/90">
           {label}
@@ -2926,7 +2795,7 @@ function Field({
         {typeof count === "number" && typeof max === "number" ? (
           <span
             className={cn(
-              "shrink-0 pt-0.5 text-[11px] tabular-nums text-muted-foreground",
+              "rsvp-character-count shrink-0 pt-0.5 text-[11px] tabular-nums text-muted-foreground",
               count >= max && "text-primary",
             )}
           >

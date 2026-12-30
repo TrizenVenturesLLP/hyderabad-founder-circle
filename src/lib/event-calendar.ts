@@ -42,7 +42,7 @@ function parseEventHours(time: string) {
   return { startHour, startMin, endHour, endMin };
 }
 
-function calendarDates(meetup: Meetup) {
+export function calendarDates(meetup: Meetup) {
   // Hours beyond 23 roll into the next local day before conversion to UTC.
   const hours = meetup.slug === "casa-goa-new-year-rooftop-experience-2026"
     ? { startHour: 19, startMin: 30, endHour: 25, endMin: 0 }

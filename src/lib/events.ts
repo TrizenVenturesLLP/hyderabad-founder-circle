@@ -19,6 +19,11 @@ export type GuestFounder = {
   photo?: string;
 };
 
+export type TicketItemSelection = {
+  ticketId: string;
+  quantity: number;
+};
+
 export type EventSpeaker = {
   name: string;
   role: string;
@@ -366,9 +371,7 @@ export function mapApiEventToMeetup(raw: Record<string, unknown>): Meetup {
     title: String(raw.title || ""),
     category: raw.category === "jam" ? "jam" : "general",
     ticketLink: raw.ticketLink ? String(raw.ticketLink) : undefined,
-    coverImage: raw.coverImage
-      ? eventCoverImageUrl(String(raw.coverImage))
-      : undefined,
+    coverImage: raw.coverImage ? eventCoverImageUrl(String(raw.coverImage)) : undefined,
     kind: raw.kind === "hackathon" ? "hackathon" : "meetup",
     dateISO: String(raw.dateISO || ""),
     endDateISO: raw.endDateISO ? String(raw.endDateISO) : undefined,
@@ -569,9 +572,8 @@ export function eventCoverImageUrl(coverImage?: string) {
   return `${API_BASE}/api/events/images/${encoded}`;
 }
 
-export function meetupCoverImage(
-  meetup: Pick<Meetup, "slug" | "kind" | "coverImage">,
-) {
+export function meetupCoverImage(meetup: Pick<Meetup, "slug" | "kind" | "coverImage">) {
+  if (meetup.slug === "casa-goa-new-year-rooftop-experience-2026") return "/design/p3.jpg";
   if (meetup.coverImage) return meetup.coverImage;
   if (isHackathonEvent(meetup)) return hackathonPoster;
   if (meetup.slug === "band-explorers-vybe") return "/band-explorers-vybe.jpg";

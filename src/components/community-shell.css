@@ -1,0 +1,55 @@
+﻿[data-community-header], [data-community-drawer], .community-footer {
+  --brand-accent: #6a0ce2;
+  --color-text-primary: #121015;
+  --color-text-secondary: #554f5e;
+  --color-background: #fff;
+  --color-border: #e5e2e8;
+  background: #fff;
+  color: #121015;
+  font-family: "DM Sans", var(--font-sans), sans-serif;
+}
+[data-community-header] {background: #fff; border-color: #e5e2e8; box-shadow: none; backdrop-filter: none;}
+[data-community-header] > .page-container, .community-footer-inner {width: min(90%, 1280px); margin-inline: auto; padding-inline: 0;}
+[data-community-header] > .page-container {height: 76px; gap: 12px;}
+[data-community-header] .group > span:last-child > span:first-child {font: 750 clamp(16px, 1.6vw, 22px)/1.05 "Bricolage Grotesque", var(--font-brand), sans-serif; letter-spacing: -.045em;}
+[data-community-header] .group > span:last-child > span:nth-child(2) {display: none;}
+[data-community-header] nav a {min-height: 44px; align-content: center;}
+[data-community-header] nav a[aria-current=page] {color: #6a0ce2;}
+[data-community-header] .btn-primary, [data-community-drawer] .btn-primary, .community-mobile-host {background: #6a0ce2; color: white; border: 0; box-shadow: none; border-radius: 999px; min-height: 44px !important;}
+[data-community-header] .btn-primary:hover, [data-community-drawer] .btn-primary:hover, .community-mobile-host:hover {background: #5510bc;}
+.community-mobile-host {display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin-left: auto; padding: 0 14px; font-size: 12px; font-weight: 650; white-space: nowrap;}
+@media (min-width: 64rem) {.community-mobile-host {display: none;}}
+.community-footer {--color-text-primary: #fff; --color-text-secondary: #c5bfd0; --color-border: #393343; position: relative; isolation: isolate; overflow: hidden; background: #17141f; color: #fff; border-top: 3px solid #6a0ce2;}
+.community-footer-watermark {position: absolute; z-index: 0; top: 24%; right: -7%; width: clamp(320px, 42vw, 620px); aspect-ratio: 779 / 685; opacity: .045; pointer-events: none; filter: brightness(0) invert(1);}
+.community-footer-cta {position: relative; z-index: 1; width: min(90%, 1280px); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 34px; border-bottom: 1px solid #393343;}
+.community-footer-cta strong {display: block; font: 750 clamp(22px, 2.6vw, 34px)/1.1 "Bricolage Grotesque", var(--font-brand), sans-serif; letter-spacing: -.04em;}
+.community-footer-cta p {margin: 8px 0 0; color: #c5bfd0; font-size: 14px;}
+.community-footer-cta > a {display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: 999px; background: #6a0ce2; color: white; font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none;}
+.community-footer-cta > a:hover {background: #7d31ec; text-decoration: none;}
+.community-footer-inner {position: relative; z-index: 1; display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: clamp(20px, 4vw, 72px); padding-block: clamp(40px, 5vw, 76px);}
+.community-footer a {display: inline-flex; align-items: center; min-height: 44px; color: #e2deea; font-size: 15px; font-weight: 550; text-decoration: none;}
+.community-footer a:hover {color: #c7a8ff; text-decoration: underline; text-underline-offset: 4px;}
+.community-footer h2 {font-size: 13px; line-height: 1.5; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; color: #b99aff; margin: 8px 0;}
+.community-footer-brand {min-width: 0; display: flex; align-items: flex-start; flex-direction: column;}
+.community-footer .community-signature {font: 750 clamp(20px, 2vw, 26px)/1.1 "Bricolage Grotesque", var(--font-brand), sans-serif; letter-spacing: -.045em; gap: 9px; color: #fff; margin-bottom: 12px;}
+.community-footer .community-footer-description {max-width: 38ch; margin: 0 0 12px; color: #c5bfd0; font-size: 14px; line-height: 1.65;}
+.community-socials {display: flex; gap: 20px;}
+.community-footer small {font-size: 12px; color: #a9a2b5; margin-top: 10px;}
+.community-footer .community-socials a {min-height: 36px; font-size: 14px;}
+.community-footer-wordmark {position: relative; z-index: 1; width: 100%; height: clamp(88px, 12vw, 160px); overflow: hidden;}
+.community-footer-wordmark canvas {position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y;}
+[data-community-header] :focus-visible, .community-footer :focus-visible, [data-community-drawer] :focus-visible {outline: 2px solid #6a0ce2; outline-offset: 3px;}
+@media (max-width: 767px) {
+  [data-community-header] > .page-container, .community-footer-inner {width: calc(100% - 36px);}
+  [data-community-header] > .page-container {height: 64px; gap: 5px;}
+  [data-community-header] .group {gap: 5px;}
+  [data-community-header] button {flex-shrink: 0;}
+  .community-footer-cta {width: calc(100% - 36px); align-items: flex-start; flex-direction: column;}
+  .community-footer-watermark {top: 38%; right: -24%; width: 78%;}
+  .community-footer-inner {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px;}
+  .community-footer-brand {grid-column: 1 / -1;}
+}
+@media (max-width: 374px) {
+  [data-community-header] .group {max-width: 135px;}
+  .community-mobile-host {padding: 0 10px;}
+}
