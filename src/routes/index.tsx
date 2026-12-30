@@ -18,11 +18,14 @@ import {
   type Meetup,
 } from "@/lib/events";
 import { webpVariantForImage } from "@/lib/seo-images";
+import { links } from "@/lib/links";
 import "@/discovery.css";
 import trizenMark from "@/assets/trizen-mark.png";
 import trizenMarkWebp from "@/assets/trizen-mark.webp";
 import nanospaceLogo from "@/assets/nanospace-logo.jpg";
 import nanospaceLogoWebp from "@/assets/nanospace-logo.webp";
+
+const homeContentUpdated = "2026-12-30";
 
 const faqs = [
   {
@@ -66,7 +69,7 @@ export const Route = createFileRoute("/")({
     const siteUrl = "https://community.trizenventures.com";
     const title = "Hyderabad Events & Meetups | Trizen Community";
     const desc =
-      "Find events in Hyderabad with Trizen Community. Browse meetups, workshops, live music, and tech events. Check details and sign up online.";
+      "Find Hyderabad events and meetups with Trizen Community. Browse workshops, live music, and tech gatherings. Check event details and sign up online.";
     return {
       meta: [
         { title },
@@ -95,10 +98,17 @@ export const Route = createFileRoute("/")({
                 url: siteUrl,
                 name: title,
                 description: desc,
+                dateModified: homeContentUpdated,
                 inLanguage: "en-IN",
                 isPartOf: { "@id": `${siteUrl}/#website` },
                 about: { "@id": `${siteUrl}/#organization` },
-                author: { "@id": `${siteUrl}/#organization` },
+                author: {
+                  "@type": "Organization",
+                  "@id": `${siteUrl}/#organization`,
+                  name: "Trizen Community",
+                  url: siteUrl,
+                  sameAs: [links.instagram, links.linkedin, links.twitter],
+                },
                 publisher: { "@id": `${siteUrl}/#organization` },
                 hasPart: { "@id": `${siteUrl}/#home-faq` },
                 keywords: [
@@ -164,7 +174,7 @@ function HeroSection() {
           <MapPin size={17} /> Hyderabad, India
         </span>
         <h1 id="home-title">
-          Events in Hyderabad.
+          Hyderabad events.
           <br />
           Meet people.
           <br />
@@ -402,6 +412,9 @@ function Home() {
           organizers publish meetups, workshops, music events and tech gatherings. Browse each
           event&apos;s date, venue, ticket details and registration steps before choosing your next
           experience.
+        </p>
+        <p className="home-last-updated">
+          Page content updated <time dateTime={homeContentUpdated}>30 December 2026</time>.
         </p>
         <Link to="/about">How Trizen Community works ↗</Link>
         <nav className="home-section-links" aria-label="On this page">

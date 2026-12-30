@@ -357,6 +357,12 @@
   font-size: clamp(16px, 1.5vw, 19px);
   line-height: 1.75;
 }
+.home-answer-section .home-last-updated {
+  margin-top: 8px;
+  color: #746e7d;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .home-answer-section > a {
   display: inline-flex;
   margin-top: 16px;
