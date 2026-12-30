@@ -1,19 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { getMeetups, isHackathonEvent } from "@/lib/events";
+import { hackathonDetailsSlug } from "@/lib/hackathons";
 
 const BASE_URL = "https://community.trizenventures.com";
 
 interface SitemapEntry {
   path: string;
-  changefreq?:
-    | "always"
-    | "hourly"
-    | "daily"
-    | "weekly"
-    | "monthly"
-    | "yearly"
-    | "never";
+  changefreq?: "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never";
   priority?: string;
 }
 
@@ -32,6 +26,7 @@ export const Route = createFileRoute("/sitemap.xml")({
       GET: async () => {
         const meetups = await getMeetups();
         const publicMeetups = meetups.filter((meetup) => !isHackathonEvent(meetup));
+        const hackathons = meetups.filter(isHackathonEvent);
         const communitySlugs = Array.from(
           new Set(publicMeetups.map((meetup) => meetup.organization?.slug).filter(Boolean)),
         ) as string[];
@@ -54,6 +49,11 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/terms", changefreq: "yearly", priority: "0.3" },
           ...publicMeetups.map((m) => ({
             path: `/events/${encodeURIComponent(m.slug)}`,
+            changefreq: "weekly" as const,
+            priority: "0.8",
+          })),
+          ...hackathons.map((m) => ({
+            path: `/hackathon/${encodeURIComponent(hackathonDetailsSlug(m))}`,
             changefreq: "weekly" as const,
             priority: "0.8",
           })),

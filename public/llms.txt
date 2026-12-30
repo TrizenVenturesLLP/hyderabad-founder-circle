@@ -1,0 +1,20 @@
+# Trizen Community
+
+> Discover and host community events in Hyderabad, India.
+
+Trizen Community helps people find local meetups, workshops, music events, tech gatherings and other experiences. Organizers publish event information; check each event page for current dates, venue, ticket availability, pricing and registration instructions.
+
+## Key pages
+- Home: https://community.trizenventures.com/
+- Upcoming events: https://community.trizenventures.com/events
+- Communities: https://community.trizenventures.com/communities
+- About: https://community.trizenventures.com/about
+- Host an event: https://community.trizenventures.com/host
+- Contact: https://community.trizenventures.com/contact
+- Sitemap: https://community.trizenventures.com/sitemap.xml
+
+## Organization
+- Name: Trizen Community
+- Parent organization: Trizen Ventures
+- Service area: Hyderabad, Telangana, India
+- Contact: community@trizenventures.com

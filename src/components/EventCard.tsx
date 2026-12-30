@@ -22,6 +22,7 @@ import {
   type Meetup,
 } from "@/lib/events";
 import { cn } from "@/lib/utils";
+import { webpVariantForImage } from "@/lib/seo-images";
 
 function statusMeta(meetup: Meetup) {
   if (isRsvpOpen(meetup)) {
@@ -92,19 +93,24 @@ export function EventCard({
           compact ? "aspect-16/10" : "aspect-4/3",
         )}
       >
-        <img
-          src={cover}
-          alt=""
-          width={800}
-          height={600}
-          loading="lazy"
-          decoding="async"
-          className={cn(
-            "size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]",
-            meetupCoverObjectClass(meetup),
-          )}
-          aria-hidden
-        />
+        <picture className="absolute inset-0">
+          {webpVariantForImage(cover) ? (
+            <source type="image/webp" srcSet={webpVariantForImage(cover)} />
+          ) : null}
+          <img
+            src={cover}
+            alt=""
+            width={800}
+            height={600}
+            loading="lazy"
+            decoding="async"
+            className={cn(
+              "size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]",
+              meetupCoverObjectClass(meetup),
+            )}
+            aria-hidden
+          />
+        </picture>
         <div
           className="absolute inset-0 bg-[linear-gradient(to_top,rgba(8,10,24,0.72)_0%,rgba(8,10,24,0.15)_42%,transparent_68%)]"
           aria-hidden

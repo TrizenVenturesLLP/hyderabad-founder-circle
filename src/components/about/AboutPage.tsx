@@ -14,7 +14,6 @@ const revealOptions = {
 const audiences = [
   {
     id: "attendees",
-    eyebrow: "For attendees",
     title: "For attendees.",
     description:
       "Browse events across communities, register in minutes and receive confirmation details — no public account required.",
@@ -25,7 +24,6 @@ const audiences = [
   },
   {
     id: "organizers",
-    eyebrow: "For organizers",
     title: "For organizers.",
     description:
       "Host your community's events on one platform. Manage registrations, payments and attendee communication in one place.",
@@ -36,7 +34,6 @@ const audiences = [
   },
   {
     id: "hyderabad",
-    eyebrow: "For Hyderabad",
     title: "For Hyderabad.",
     description:
       "A shared home for founder meetups, music nights, workshops and gatherings — not limited to a single community.",
@@ -117,7 +114,7 @@ function AboutPage() {
         <div className="about-wrap about-hero-grid">
           <div className={`about-hero-copy reveal-up ${hero.inView ? "is-visible" : ""}`}>
             <Eyebrow>Made in Hyderabad. Made for people.</Eyebrow>
-            <h1 id="about-title">
+            <h1 id="about-title" aria-label="Bringing people together.">
               <span>Bringing people</span>
               <em>
                 together.
@@ -187,7 +184,6 @@ function AboutPage() {
                   <img src={item.image} alt={item.alt} loading="lazy" decoding="async" />
                 </div>
                 <div className="about-audience-copy">
-                  <Eyebrow>{item.eyebrow}</Eyebrow>
                   <h3>{item.title}</h3>
                   <p>{item.description}</p>
                   <Link to={item.href} className="about-text-link">

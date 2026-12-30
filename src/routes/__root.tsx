@@ -16,6 +16,7 @@ import { trackPageview } from "../lib/analytics";
 import { SiteHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { Toaster } from "../components/ui/sonner";
+import { links } from "../lib/links";
 
 function NotFoundComponent() {
   return (
@@ -85,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => {
     const siteUrl = "https://community.trizenventures.com";
     const ogImage = `${siteUrl}/og-image.png`;
+    const phone = links.phoneHref.replace(/^tel:/, "");
     const description =
       "Discover and register for events in Hyderabad — or apply to host your own. Trizen Community is an event hosting platform for communities and organizers.";
 
@@ -97,6 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "author", content: "Trizen Community" },
         { property: "og:site_name", content: "Trizen Community" },
         { property: "og:type", content: "website" },
+        { property: "og:locale", content: "en_IN" },
         { property: "og:url", content: siteUrl },
         {
           property: "og:title",
@@ -137,6 +140,65 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         {
           rel: "stylesheet",
           href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&family=Poppins:wght@500;600;700&display=swap",
+        },
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Organization",
+                "@id": `${siteUrl}/#organization`,
+                name: "Trizen Community",
+                alternateName: "Trizen",
+                url: siteUrl,
+                logo: {
+                  "@type": "ImageObject",
+                  url: `${siteUrl}/favicon.png`,
+                },
+                parentOrganization: {
+                  "@type": "Organization",
+                  name: links.sponsor.name,
+                  url: links.sponsor.url,
+                },
+                sameAs: [links.instagram, links.linkedin, links.twitter],
+                email: links.email,
+                telephone: phone,
+                address: {
+                  "@type": "PostalAddress",
+                  streetAddress: "Nihal Heights, Janmabhoomi Colony, Chaitanya Enclave, Khajaguda",
+                  addressLocality: "Hyderabad",
+                  addressRegion: "Telangana",
+                  postalCode: "500104",
+                  addressCountry: "IN",
+                },
+                areaServed: {
+                  "@type": "City",
+                  name: "Hyderabad",
+                },
+                contactPoint: {
+                  "@type": "ContactPoint",
+                  contactType: "customer support",
+                  email: links.email,
+                  telephone: phone,
+                  areaServed: "IN-TG",
+                  availableLanguage: "English",
+                },
+              },
+              {
+                "@type": "WebSite",
+                "@id": `${siteUrl}/#website`,
+                name: "Trizen Community",
+                url: siteUrl,
+                inLanguage: "en-IN",
+                publisher: {
+                  "@id": `${siteUrl}/#organization`,
+                },
+              },
+            ],
+          }),
         },
       ],
     };

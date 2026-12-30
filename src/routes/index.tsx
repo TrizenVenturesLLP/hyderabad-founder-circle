@@ -17,9 +17,39 @@ import {
   meetupCoverImage,
   type Meetup,
 } from "@/lib/events";
+import { webpVariantForImage } from "@/lib/seo-images";
 import "@/discovery.css";
 import trizenMark from "@/assets/trizen-mark.png";
+import trizenMarkWebp from "@/assets/trizen-mark.webp";
 import nanospaceLogo from "@/assets/nanospace-logo.jpg";
+import nanospaceLogoWebp from "@/assets/nanospace-logo.webp";
+
+const faqs = [
+  {
+    q: "What is Trizen Community?",
+    a: "Trizen Community is an event discovery and hosting platform for Hyderabad. Local communities and organizers publish meetups, workshops, networking sessions and other gatherings. Attendees can browse event pages for the schedule, venue, ticket cost and registration steps. Event details and availability are set by each organizer.",
+  },
+  {
+    q: "How do I register for an event?",
+    a: "Open an event page, review the date, venue, ticket details and any eligibility notes, then complete the registration form. If a fee applies, follow the payment instructions shown on that page. Registration is event-specific, so no public attendee account is needed. Keep the confirmation details provided after a successful registration.",
+  },
+  {
+    q: "Are Trizen Community events free or paid?",
+    a: "Some events are free and others charge a ticket fee. Each event page lists the available ticket options, price and payment instructions when applicable. Check those details before registering; prices, availability and accepted payment methods can differ between organizers and events.",
+  },
+  {
+    q: "Do I need an account to register?",
+    a: "No public attendee account is required. You register separately for each event using the details requested on its page. Review the event's registration and payment instructions, and keep your confirmation information accessible. Organizer accounts are for hosts and are separate from attendee registration.",
+  },
+  {
+    q: "Can my community host an event?",
+    a: "Yes. Community organizers can apply through Host an Event. The application asks for organization information and is reviewed before publishing access is provided. Approved organizations can then use the organizer area to publish events and manage registrations. Applying does not guarantee approval or a specific event listing.",
+  },
+  {
+    q: "Where can I ask a question about an event?",
+    a: "Use the Contact page and choose Event support for a registration, payment or listing question. Include the event name and relevant booking reference so the team can identify the issue. Do not send passwords or full card details. For organizer or partnership enquiries, choose the matching category.",
+  },
+];
 
 export const Route = createFileRoute("/")({
   loader: async () => {
@@ -34,53 +64,69 @@ export const Route = createFileRoute("/")({
   },
   head: () => {
     const siteUrl = "https://community.trizenventures.com";
-    const title = "Trizen Community — Discover Events in Hyderabad";
-    const desc = "Discover free and paid events in Hyderabad from communities on Trizen Community.";
+    const title = "Hyderabad Events & Meetups | Trizen Community";
+    const desc =
+      "Discover upcoming events in Hyderabad: founder meetups, workshops, live music and more. Compare event details and register with Trizen Community.";
     return {
       meta: [
         { title },
         { name: "description", content: desc },
+        { name: "author", content: "Trizen Community" },
         { property: "og:title", content: title },
-        {
-          property: "og:description",
-          content:
-            "Find meetups, workshops, networking events, and experiences happening in Hyderabad.",
-        },
+        { property: "og:description", content: desc },
         { property: "og:url", content: siteUrl },
         { property: "og:site_name", content: "Trizen Community" },
+        { property: "og:type", content: "website" },
+        { property: "og:locale", content: "en_IN" },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: desc },
       ],
       links: [{ rel: "canonical", href: siteUrl }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "WebPage",
+                "@id": `${siteUrl}/#webpage`,
+                url: siteUrl,
+                name: title,
+                description: desc,
+                inLanguage: "en-IN",
+                isPartOf: { "@id": `${siteUrl}/#website` },
+                about: { "@id": `${siteUrl}/#organization` },
+                author: { "@id": `${siteUrl}/#organization` },
+                speakable: {
+                  "@type": "SpeakableSpecification",
+                  cssSelector: ["#home-answer", "#home-faq-title"],
+                },
+              },
+              {
+                "@type": "FAQPage",
+                "@id": `${siteUrl}/#home-faq`,
+                url: `${siteUrl}/#home-faq`,
+                inLanguage: "en-IN",
+                isPartOf: { "@id": `${siteUrl}/#webpage` },
+                mainEntity: faqs.map(({ q, a }) => ({
+                  "@type": "Question",
+                  name: q,
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: a,
+                  },
+                })),
+              },
+            ],
+          }),
+        },
+      ],
     };
   },
   component: Home,
 });
-
-const faqs = [
-  {
-    q: "What is Trizen Community?",
-    a: "Trizen Community is where communities publish events, and people discover and register for the ones they want to attend.",
-  },
-  {
-    q: "How do I register for an event?",
-    a: "Open an event page, complete the registration form, and follow the payment or confirmation steps shown for that event. No public attendee account is required.",
-  },
-  {
-    q: "Are events free or paid?",
-    a: "Both. Events may be free or paid depending on the event. Details appear on each event page.",
-  },
-  {
-    q: "Do I need an account to register?",
-    a: "No. Attendees register per event — there is no public signup or login for attendees.",
-  },
-  { q: "Can my community host an event?", a: "Yes. Use Host an Event to apply as an organizer." },
-  {
-    q: "Where can I ask a question about an event?",
-    a: "Check the event page for organizer details, or reach the Trizen team through Contact.",
-  },
-];
 
 function StickyExploreBar() {
   const [visible, setVisible] = useState(false);
@@ -159,7 +205,10 @@ function HeroSection() {
           <br />
           <em>Make memories.</em>
         </h1>
-        <p>From rooftop gigs to founder meetups, find your people in Hyderabad.</p>
+        <p>
+          Find events in Hyderabad — from rooftop gigs and live music to founder meetups and
+          hands-on workshops.
+        </p>
         <div className="discover-actions">
           <Link className="discover-button" to="/events">
             Explore Events ↗
@@ -170,10 +219,18 @@ function HeroSection() {
       <div className="photo-pile" data-reveal aria-label="Hyderabad community gatherings">
         {[photos.rooftop, photos.music, photos.tech].map((src, i) => (
           <figure key={src}>
-            <img
-              src={src}
-              alt={["Community gathering", "Live music", "Collaborating at a meetup"][i]}
-            />
+            <picture>
+              {webpVariantForImage(src) ? (
+                <source type="image/webp" srcSet={webpVariantForImage(src)} />
+              ) : null}
+              <img
+                src={src}
+                alt={["Community gathering", "Live music", "Collaborating at a meetup"][i]}
+                width={768}
+                height={512}
+                decoding="async"
+              />
+            </picture>
           </figure>
         ))}
         <svg className="smile-sticker" viewBox="0 0 100 100" aria-hidden="true">
@@ -213,13 +270,20 @@ function DiscoveryArtwork({ event, featured = false }: { event: Meetup; featured
   const fallback = isCasaGoa ? "/design/p3.jpg" : undefined;
   const [failed, setFailed] = useState<string[]>([]);
   const src = [primary, fallback].find((candidate) => candidate && !failed.includes(candidate));
+  const webpSource = src ? webpVariantForImage(src) : undefined;
   return src ? (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      onError={() => setFailed((previous) => [...previous, src])}
-    />
+    <picture className="discovery-artwork">
+      {webpSource ? <source type="image/webp" srcSet={webpSource} /> : null}
+      <img
+        src={src}
+        alt=""
+        width={800}
+        height={600}
+        loading={featured ? "eager" : "lazy"}
+        decoding="async"
+        onError={() => setFailed((previous) => [...previous, src])}
+      />
+    </picture>
   ) : (
     <span className="type-poster">{event.title}</span>
   );
@@ -276,8 +340,12 @@ function InterestGallery({ events }: { events: Meetup[] }) {
     interest.match.test([e.title, e.blurb, e.category, e.kind].join(" ")),
   );
   return (
-    <section className="discover-wrap interest-panel" data-reveal>
-      <h2>
+    <section
+      className="discover-wrap interest-panel"
+      aria-labelledby="home-interests-title"
+      data-reveal
+    >
+      <h2 id="home-interests-title">
         What's your <em>kind of day?</em>
       </h2>
       <p>Choose an interest to explore events and past gatherings.</p>
@@ -289,7 +357,19 @@ function InterestGallery({ events }: { events: Meetup[] }) {
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
           >
-            <img src={item.image} alt="" loading="lazy" />
+            <picture>
+              {webpVariantForImage(item.image) ? (
+                <source type="image/webp" srcSet={webpVariantForImage(item.image)} />
+              ) : null}
+              <img
+                src={item.image}
+                alt=""
+                width={768}
+                height={512}
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
             {item.title}
           </button>
         ))}
@@ -345,9 +425,23 @@ function Home() {
     <div className="discovery-page" ref={pageRef}>
       <HeroSection />
       <InterestMarquee />
-      <section className="discover-wrap discover-section">
+      <section
+        className="discover-wrap discover-section home-answer-section"
+        aria-labelledby="home-about-title"
+        data-reveal
+      >
+        <h2 id="home-about-title">Events in Hyderabad, made for meeting people.</h2>
+        <p id="home-answer">
+          Trizen Community is a Hyderabad-based event discovery and hosting platform. Local
+          organizers publish meetups, workshops, music events and tech gatherings. Browse each
+          event&apos;s date, venue, ticket details and registration steps before choosing your next
+          experience.
+        </p>
+        <Link to="/about">How Trizen Community works ↗</Link>
+      </section>
+      <section className="discover-wrap discover-section" aria-labelledby="home-events-title">
         <div className="discover-heading" data-reveal>
-          <h2>
+          <h2 id="home-events-title">
             What's happening <em>next?</em>
           </h2>
           <Link to="/events">All events ↗</Link>
@@ -371,9 +465,9 @@ function Home() {
         )}
       </section>
       <InterestGallery events={meetups} />
-      <section className="discover-wrap discover-section">
+      <section className="discover-wrap discover-section" aria-labelledby="home-organizers-title">
         <div className="discover-heading" data-reveal>
-          <h2>
+          <h2 id="home-organizers-title">
             Meet the <em>organizers.</em>
           </h2>
           <Link to="/communities">View all ↗</Link>
@@ -382,11 +476,20 @@ function Home() {
           {communities.slice(0, 6).map((org) => (
             <Link to="/communities/$slug" params={{ slug: org.slug }} key={org.slug}>
               {/trizen|nanospace/i.test(org.name) ? (
-                <img
-                  src={/nanospace/i.test(org.name) ? nanospaceLogo : trizenMark}
-                  loading="lazy"
-                  alt=""
-                />
+                <picture>
+                  <source
+                    type="image/webp"
+                    srcSet={/nanospace/i.test(org.name) ? nanospaceLogoWebp : trizenMarkWebp}
+                  />
+                  <img
+                    src={/nanospace/i.test(org.name) ? nanospaceLogo : trizenMark}
+                    width={60}
+                    height={60}
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                  />
+                </picture>
               ) : (
                 <span className="org-initial" aria-hidden="true">
                   {org.name.slice(0, 1)}
@@ -403,8 +506,12 @@ function Home() {
           ))}
         </div>
       </section>
-      <section id="previous" className="discover-wrap discover-section">
-        <h2 data-reveal>
+      <section
+        id="previous"
+        className="discover-wrap discover-section"
+        aria-labelledby="home-past-title"
+      >
+        <h2 id="home-past-title" data-reveal>
           Previously in <em>Hyderabad.</em>
         </h2>
         <div className="past-posters" data-reveal>
@@ -424,8 +531,8 @@ function Home() {
         </div>
         {!past.length && <p>Previous events will appear here after they wrap up.</p>}
       </section>
-      <section className="discover-wrap discover-section">
-        <h2 data-reveal>
+      <section className="discover-wrap discover-section" aria-labelledby="home-steps-title">
+        <h2 id="home-steps-title" data-reveal>
           From scrolling to <em>showing up.</em>
         </h2>
         <ol className="discover-steps" data-reveal>
@@ -448,9 +555,9 @@ function Home() {
           ))}
         </ol>
       </section>
-      <section className="discover-wrap host-panel" data-reveal>
+      <section className="discover-wrap host-panel" aria-labelledby="home-host-title" data-reveal>
         <div>
-          <h2>Bring your crowd together.</h2>
+          <h2 id="home-host-title">Bring your crowd together.</h2>
           <p>Post an event, collect registrations and manage payments with Trizen.</p>
         </div>
         <div className="discover-actions">
@@ -460,8 +567,12 @@ function Home() {
           <Link to="/org-login">Organizer Login →</Link>
         </div>
       </section>
-      <section className="discover-wrap discover-section discover-faq">
-        <h2 data-reveal>
+      <section
+        id="home-faq"
+        className="discover-wrap discover-section discover-faq"
+        aria-labelledby="home-faq-title"
+      >
+        <h2 id="home-faq-title" data-reveal>
           Before you <em>go.</em>
         </h2>
         <div data-reveal>
