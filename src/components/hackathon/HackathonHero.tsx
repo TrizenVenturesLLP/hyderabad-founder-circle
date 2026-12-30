@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 interface HackathonHeroProps {
   details: HackathonDetails;
+  registrationOpen?: boolean;
 }
 
 const scrollRevealOpts = {
@@ -41,7 +42,7 @@ const experienceHighlights = [
   { title: "Food Provided", description: "Meals & Red Bull drinks", Icon: Utensils },
 ];
 
-export function HackathonHero({ details }: HackathonHeroProps) {
+export function HackathonHero({ details, registrationOpen = true }: HackathonHeroProps) {
   const {
     university,
     accreditation,
@@ -155,13 +156,15 @@ export function HackathonHero({ details }: HackathonHeroProps) {
             </dl>
 
             <div className="hero-reveal hero-reveal-delay-3 mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link
-                to="/hackathon/register"
-                className="btn-primary group/cta inline-flex min-h-10 items-center justify-center gap-2 px-5 text-sm font-medium"
-              >
-                Register for Hackathon
-                <ArrowRight className="size-4 transition-transform group-hover/cta:translate-x-0.5" />
-              </Link>
+              {registrationOpen ? (
+                <Link
+                  to="/hackathon/register"
+                  className="btn-primary group/cta inline-flex min-h-10 items-center justify-center gap-2 px-5 text-sm font-medium"
+                >
+                  Register for Hackathon
+                  <ArrowRight className="size-4 transition-transform group-hover/cta:translate-x-0.5" />
+                </Link>
+              ) : null}
               <a
                 href="#domains"
                 className="btn-secondary inline-flex min-h-10 items-center justify-center px-5 text-sm font-medium"

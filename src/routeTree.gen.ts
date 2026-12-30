@@ -37,6 +37,7 @@ import { Route as JuryInvitationRouteImport } from './routes/jury.invitation'
 import { Route as HackathonSetPasswordRouteImport } from './routes/hackathon.set-password'
 import { Route as HackathonRegisterRouteImport } from './routes/hackathon.register'
 import { Route as HackathonLoginRouteImport } from './routes/hackathon.login'
+import { Route as HackathonSlugRouteImport } from './routes/hackathon.$slug'
 import { Route as EventsSlugRouteImport } from './routes/events.$slug'
 import { Route as DashboardTeamRouteImport } from './routes/dashboard.team'
 import { Route as DashboardCertificateRouteImport } from './routes/dashboard.certificate'
@@ -201,6 +202,11 @@ const HackathonLoginRoute = HackathonLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => HackathonRoute,
 } as any)
+const HackathonSlugRoute = HackathonSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => HackathonRoute,
+} as any)
 const EventsSlugRoute = EventsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
@@ -359,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/certificate': typeof DashboardCertificateRoute
   '/dashboard/team': typeof DashboardTeamRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/hackathon/$slug': typeof HackathonSlugRoute
   '/hackathon/login': typeof HackathonLoginRoute
   '/hackathon/register': typeof HackathonRegisterRoute
   '/hackathon/set-password': typeof HackathonSetPasswordRoute
@@ -408,6 +415,7 @@ export interface FileRoutesByTo {
   '/dashboard/certificate': typeof DashboardCertificateRoute
   '/dashboard/team': typeof DashboardTeamRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/hackathon/$slug': typeof HackathonSlugRoute
   '/hackathon/login': typeof HackathonLoginRoute
   '/hackathon/register': typeof HackathonRegisterRoute
   '/hackathon/set-password': typeof HackathonSetPasswordRoute
@@ -462,6 +470,7 @@ export interface FileRoutesById {
   '/dashboard/certificate': typeof DashboardCertificateRoute
   '/dashboard/team': typeof DashboardTeamRoute
   '/events/$slug': typeof EventsSlugRoute
+  '/hackathon/$slug': typeof HackathonSlugRoute
   '/hackathon/login': typeof HackathonLoginRoute
   '/hackathon/register': typeof HackathonRegisterRoute
   '/hackathon/set-password': typeof HackathonSetPasswordRoute
@@ -517,6 +526,7 @@ export interface FileRouteTypes {
     | '/dashboard/certificate'
     | '/dashboard/team'
     | '/events/$slug'
+    | '/hackathon/$slug'
     | '/hackathon/login'
     | '/hackathon/register'
     | '/hackathon/set-password'
@@ -566,6 +576,7 @@ export interface FileRouteTypes {
     | '/dashboard/certificate'
     | '/dashboard/team'
     | '/events/$slug'
+    | '/hackathon/$slug'
     | '/hackathon/login'
     | '/hackathon/register'
     | '/hackathon/set-password'
@@ -619,6 +630,7 @@ export interface FileRouteTypes {
     | '/dashboard/certificate'
     | '/dashboard/team'
     | '/events/$slug'
+    | '/hackathon/$slug'
     | '/hackathon/login'
     | '/hackathon/register'
     | '/hackathon/set-password'
@@ -860,6 +872,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/hackathon/login'
       preLoaderRoute: typeof HackathonLoginRouteImport
+      parentRoute: typeof HackathonRoute
+    }
+    '/hackathon/$slug': {
+      id: '/hackathon/$slug'
+      path: '/$slug'
+      fullPath: '/hackathon/$slug'
+      preLoaderRoute: typeof HackathonSlugRouteImport
       parentRoute: typeof HackathonRoute
     }
     '/events/$slug': {
@@ -1113,6 +1132,7 @@ const EventsRouteWithChildren =
   EventsRoute._addFileChildren(EventsRouteChildren)
 
 interface HackathonRouteChildren {
+  HackathonSlugRoute: typeof HackathonSlugRoute
   HackathonLoginRoute: typeof HackathonLoginRoute
   HackathonRegisterRoute: typeof HackathonRegisterRoute
   HackathonSetPasswordRoute: typeof HackathonSetPasswordRoute
@@ -1120,6 +1140,7 @@ interface HackathonRouteChildren {
 }
 
 const HackathonRouteChildren: HackathonRouteChildren = {
+  HackathonSlugRoute: HackathonSlugRoute,
   HackathonLoginRoute: HackathonLoginRoute,
   HackathonRegisterRoute: HackathonRegisterRoute,
   HackathonSetPasswordRoute: HackathonSetPasswordRoute,

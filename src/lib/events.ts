@@ -413,29 +413,39 @@ const CACHE_MS = 30_000;
 export async function getMeetups(options?: {
   force?: boolean;
   organizationSlug?: string;
+  strict?: boolean;
 }): Promise<Meetup[]> {
   const now = Date.now();
   const orgSlug = options?.organizationSlug || "";
-  if (!options?.force && !orgSlug && meetupsCache && now - meetupsCacheAt < CACHE_MS) {
+  if (
+    !options?.strict &&
+    !options?.force &&
+    !orgSlug &&
+    meetupsCache &&
+    now - meetupsCacheAt < CACHE_MS
+  ) {
     return meetupsCache;
   }
 
   try {
     const qs = orgSlug ? `?organizationSlug=${encodeURIComponent(orgSlug)}` : "";
     const res = await fetch(`${API_BASE}/api/events${qs}`);
-    if (!res.ok) throw new Error("events fetch failed");
+    if (!res.ok) throw new Error(`Could not load events (${res.status}).`);
     const data = (await res.json()) as { items?: Record<string, unknown>[] };
     const items = (data.items || []).map(mapApiEventToMeetup);
-    if (items.length > 0) {
+    if (items.length > 0 || options?.strict) {
       if (!orgSlug) {
         meetupsCache = items;
         meetupsCacheAt = now;
       }
       return items;
     }
-  } catch {
+  } catch (error) {
+    if (options?.strict) throw error;
     // fall through to local fallback
   }
+
+  if (options?.strict) return [];
 
   if (!orgSlug) {
     meetupsCache = fallbackMeetups;

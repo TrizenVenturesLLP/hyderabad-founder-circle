@@ -1,28 +1,46 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type KeyboardEvent } from "react";
-import { ArrowRight, Send } from "lucide-react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  CheckCircle2,
+  Instagram,
+  Linkedin,
+  Mail,
+  MapPin,
+  Phone,
+  Send,
+} from "lucide-react";
 import { toast } from "sonner";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { submitContact } from "@/lib/api";
 import { useInView } from "@/hooks/use-in-view";
 import { links } from "@/lib/links";
 import { cn } from "@/lib/utils";
+import "./contact.css";
 
 export const Route = createFileRoute("/contact")({
   head: () => {
     const siteUrl = "https://community.trizenventures.com";
     const title = "Contact — Trizen Community";
-    const desc =
-      "Get in touch with Trizen Community — host an event, partner with us, or ask a question.";
+    const description =
+      "Have an idea, a question or something exciting in mind? Get in touch with Trizen Community.";
+
     return {
       meta: [
         { title },
-        { name: "description", content: desc },
+        { name: "description", content: description },
         { property: "og:title", content: title },
-        { property: "og:description", content: desc },
+        { property: "og:description", content: description },
         { property: "og:url", content: `${siteUrl}/contact` },
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
-        { name: "twitter:description", content: desc },
+        { name: "twitter:description", content: description },
       ],
       links: [{ rel: "canonical", href: `${siteUrl}/contact` }],
     };
@@ -30,39 +48,81 @@ export const Route = createFileRoute("/contact")({
   component: ContactPage,
 });
 
-const scrollRevealOpts = {
-  once: true,
-  threshold: 0.22,
-  rootMargin: "0px 0px -16% 0px",
-} as const;
+const enquiryCategories = [
+  {
+    label: "Host an event",
+    description: "Publish your community's meetup, workshop or experience on the platform.",
+  },
+  {
+    label: "Partnerships",
+    description: "Venue, marketing, university or community collaborations.",
+  },
+  {
+    label: "Event support",
+    description: "Questions about registrations, payments or existing event listings.",
+  },
+  {
+    label: "General",
+    description: "Anything else about Trizen Community.",
+  },
+] as const;
 
-const topics = [
+const frequentlyAskedQuestions = [
   {
-    h: "Host an event",
-    p: "Apply to publish your community’s meetup, workshop, or experience on the platform.",
+    question: "How can I host an event on Trizen Community?",
+    answer:
+      "Use Host an Event to submit an organization application. Once approved, you can publish your community's events.",
   },
   {
-    h: "Partnerships",
-    p: "Venue, marketing, or community collaborations — tell us what you have in mind.",
+    question: "Who should I contact for registration or payment issues?",
+    answer:
+      "Select Event support and include the event name and relevant booking details so our team can understand your enquiry.",
   },
   {
-    h: "Event support",
-    p: "Questions about a registration, payment, or listing you’ve already submitted.",
+    question: "Can my university collaborate on a hackathon?",
+    answer:
+      "Select Partnerships and tell us about your university and proposed event. Our team can review the request with you.",
   },
   {
-    h: "General",
-    p: "Anything else about Trizen Community — we’re happy to help.",
+    question: "Can I collaborate with Trizen Community?",
+    answer:
+      "Choose Partnerships in the form and send us a message describing your collaboration idea.",
   },
-];
+] as const;
 
-const fieldClass =
-  "mt-1.5 w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-[14px] text-foreground outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[var(--color-text-muted)] focus:border-[var(--brand-accent)] focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--brand-accent)_16%,transparent)]";
+const fieldClass = "contact-field";
 
-function SectionLabel({ children }: { children: string }) {
+function ContactIllustration() {
   return (
-    <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--brand-accent)]">
-      {children}
-    </p>
+    <svg
+      className="contact-illustration"
+      viewBox="0 0 360 270"
+      role="img"
+      aria-label="Playful overlapping conversation bubbles"
+    >
+      <path
+        className="contact-illustration-shadow"
+        d="M56 70c0-20 16-36 36-36h143c20 0 36 16 36 36v77c0 20-16 36-36 36h-74l-39 35v-35H92c-20 0-36-16-36-36V70Z"
+      />
+      <path
+        className="contact-bubble-lavender"
+        d="M46 58c0-18 15-33 33-33h149c18 0 33 15 33 33v79c0 18-15 33-33 33h-74l-38 34v-34H79c-18 0-33-15-33-33V58Z"
+      />
+      <path
+        className="contact-bubble-lime"
+        d="M186 137c0-17 14-31 31-31h92c17 0 31 14 31 31v42c0 17-14 31-31 31h-37l-29 26v-26h-26c-17 0-31-14-31-31v-42Z"
+      />
+      <path d="M95 85h77M95 108h48" className="contact-illustration-lines" strokeLinecap="round" />
+      <circle cx="258" cy="153" r="3.5" className="contact-face-feature" />
+      <circle cx="283" cy="153" r="3.5" className="contact-face-feature" />
+      <path d="M259 168c7 8 17 8 24 0" className="contact-face-smile" strokeLinecap="round" />
+      <path
+        d="m295 40 4-10 4 10 10 4-10 4-4 10-4-10-10-4 10-4ZM55 195l3-7 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"
+        className="contact-star"
+      />
+      <circle cx="319" cy="82" r="4" className="contact-dot" />
+      <circle cx="38" cy="111" r="3" className="contact-dot" />
+    </svg>
   );
 }
 
@@ -70,166 +130,210 @@ function ContactPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [category, setCategory] = useState<(typeof enquiryCategories)[number]["label"]>("General");
   const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const submitLock = useRef(false);
+  const categoryButtons = useRef<Array<HTMLButtonElement | null>>([]);
 
   const hero = useInView<HTMLElement>({
     once: true,
     threshold: 0.12,
     rootMargin: "0px 0px -8% 0px",
   });
-  const form = useInView<HTMLElement>(scrollRevealOpts);
-  const topicsReveal = useInView<HTMLElement>(scrollRevealOpts);
+  const content = useInView<HTMLElement>({
+    once: true,
+    threshold: 0.12,
+    rootMargin: "0px 0px -8% 0px",
+  });
+  const faq = useInView<HTMLElement>({
+    once: true,
+    threshold: 0.12,
+    rootMargin: "0px 0px -8% 0px",
+  });
 
-  async function sendMessage() {
+  const selectedCategory = enquiryCategories.find((item) => item.label === category)!;
+  const canSend =
+    !submitting && name.trim().length > 0 && email.trim().length > 0 && message.trim().length > 0;
+
+  function onCategoryKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const currentIndex = categoryButtons.current.findIndex(
+      (button) => button === document.activeElement,
+    );
+    if (currentIndex < 0) return;
+
+    let nextIndex: number | undefined;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      nextIndex = (currentIndex + 1) % enquiryCategories.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      nextIndex = (currentIndex - 1 + enquiryCategories.length) % enquiryCategories.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = enquiryCategories.length - 1;
+    }
+
+    if (nextIndex === undefined) return;
+    event.preventDefault();
+    const nextCategory = enquiryCategories[nextIndex];
+    setCategory(nextCategory.label);
+    categoryButtons.current[nextIndex]?.focus();
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitLock.current || submitting) return;
+
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
     const trimmedMessage = message.trim();
-    if (!trimmedName || !trimmedEmail || !trimmedMessage || submitting) return;
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setSubmitError("Please enter a valid email address.");
       toast.error("Please enter a valid email address.");
       return;
     }
 
+    submitLock.current = true;
     setSubmitting(true);
+    setSubmitError("");
+    setSuccess(false);
     try {
       await submitContact({
         name: trimmedName,
         email: trimmedEmail,
-        message: trimmedMessage,
+        message: `Enquiry: ${category}\n\n${trimmedMessage}`,
       });
       setName("");
       setEmail("");
       setMessage("");
+      setSuccess(true);
       toast.success("Message sent. We'll get back to you soon.");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Could not send message. Try again.",
-      );
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Could not send message. Try again.";
+      setSubmitError(errorMessage);
+      toast.error(errorMessage);
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   }
 
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== "Enter") return;
-    const target = e.target as HTMLElement;
-    if (target.tagName === "TEXTAREA") return;
-    e.preventDefault();
-    void sendMessage();
-  }
-
-  const canSend =
-    !submitting &&
-    name.trim().length > 0 &&
-    email.trim().length > 0 &&
-    message.trim().length > 0;
-
   return (
-    <div className="bg-[var(--color-background)]">
-      <header
-        ref={hero.ref}
-        className="relative isolate overflow-hidden border-b border-[var(--color-border)]"
-      >
-        <div
-          className="pointer-events-none absolute inset-0"
-          aria-hidden
-          style={{
-            background:
-              "radial-gradient(ellipse 65% 50% at 85% 0%, color-mix(in oklab, var(--brand-accent) 11%, transparent), transparent 55%)",
-          }}
-        />
-        <div
-          className={cn(
-            "page-container reveal-up relative py-12 md:py-16",
-            hero.inView && "is-visible",
-          )}
-        >
-          <SectionLabel>Contact</SectionLabel>
-          <p
-            className="mt-4 text-[clamp(1.2rem,2.5vw,1.45rem)] font-semibold tracking-[-0.03em] text-foreground"
-            style={{ fontFamily: "var(--font-brand)" }}
+    <div className="contact-page">
+      <section ref={hero.ref} className="contact-hero" aria-labelledby="contact-title">
+        <div className="contact-wrap contact-hero-grid">
+          <div className={cn("contact-hero-copy reveal-up", hero.inView && "is-visible")}>
+            <p className="contact-eyebrow">Good things start with a conversation</p>
+            <h1 id="contact-title">
+              <span>Let&apos;s make</span>
+              <em>
+                it happen.
+                <svg viewBox="0 0 280 16" aria-hidden="true">
+                  <path d="M4 11C82 3 196 2 275 10" />
+                </svg>
+              </em>
+            </h1>
+            <p className="contact-hero-description">
+              Have an idea, a question or something exciting in mind? We&apos;d love to hear from
+              you.
+            </p>
+          </div>
+          <div
+            className={cn("contact-hero-art reveal-up", hero.inView && "is-visible")}
+            style={{ transitionDelay: hero.inView ? "100ms" : undefined }}
           >
-            Trizen Community
-          </p>
-          <h1 className="mt-2 max-w-[14ch] font-display text-[clamp(1.9rem,4vw,2.6rem)] font-semibold leading-[1.08] tracking-[-0.03em] text-foreground">
-            Get in touch.
-          </h1>
-          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[var(--color-text-secondary)]">
-            Hosting, partnerships, or a question about an event — send a note
-            and we&apos;ll get back to you.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px]">
-            <a
-              href={`mailto:${links.email}`}
-              className="font-medium text-foreground underline-offset-4 hover:text-[var(--brand-accent)] hover:underline"
-            >
-              {links.email}
-            </a>
-            <span className="text-[var(--color-border-strong)]" aria-hidden>
-              ·
-            </span>
-            <a
-              href={links.phoneHref}
-              className="font-medium text-foreground underline-offset-4 hover:text-[var(--brand-accent)] hover:underline"
-            >
-              {links.phone}
-            </a>
+            <ContactIllustration />
           </div>
         </div>
-      </header>
+      </section>
 
-      <section>
-        <div className="page-container grid gap-10 py-10 md:grid-cols-12 md:gap-12 md:py-14">
-          <div
-            ref={form.ref}
-            className={cn(
-              "reveal-up md:col-span-7",
-              form.inView && "is-visible",
-            )}
-          >
-            <SectionLabel>Message</SectionLabel>
-            <h2 className="mt-2 font-display text-[clamp(1.25rem,2.2vw,1.5rem)] tracking-tight text-foreground">
-              Tell us what you have in mind
-            </h2>
+      <section
+        ref={content.ref}
+        className="contact-content"
+        aria-label="Send a message or contact us directly"
+      >
+        <div className="contact-wrap contact-layout">
+          <div className={cn("contact-form-card reveal-up", content.inView && "is-visible")}>
+            <p className="contact-eyebrow">Drop us a message</p>
+            <h2>What&apos;s on your mind?</h2>
+            <p className="contact-card-intro">
+              Tell us a little about what you&apos;re looking for.
+            </p>
 
-            <div
-              className="mt-6"
-              role="group"
-              aria-label="Contact form"
-              onKeyDown={onKeyDown}
-            >
-              <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-4">
-                <div>
-                  <label
-                    className="text-[12px] font-medium text-[var(--color-text-secondary)]"
-                    htmlFor="contact-name"
-                  >
-                    Your name
+            <div className="contact-category-block">
+              <span className="contact-field-label" id="enquiry-category-label">
+                I&apos;m reaching out about
+              </span>
+              <div
+                className="contact-category-options"
+                role="radiogroup"
+                aria-labelledby="enquiry-category-label"
+                onKeyDown={onCategoryKeyDown}
+              >
+                {enquiryCategories.map((item, index) => {
+                  const isSelected = category === item.label;
+                  return (
+                    <button
+                      key={item.label}
+                      ref={(element) => {
+                        categoryButtons.current[index] = element;
+                      }}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      tabIndex={isSelected ? 0 : -1}
+                      className={cn("contact-category-pill", isSelected && "is-selected")}
+                      onClick={() => {
+                        setCategory(item.label);
+                        setSuccess(false);
+                        setSubmitError("");
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="contact-category-description" aria-live="polite">
+                {selectedCategory.description}
+              </p>
+            </div>
+
+            <form className="contact-form" onSubmit={(event) => void onSubmit(event)}>
+              <div className="contact-field-grid">
+                <div className="contact-field-wrap">
+                  <label className="contact-field-label" htmlFor="contact-name">
+                    Your name <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    className={fieldClass}
                     id="contact-name"
-                    name="contact-name"
+                    name="name"
                     type="text"
                     required
                     maxLength={100}
                     autoComplete="name"
-                    placeholder="Full name"
+                    placeholder="Enter your full name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={fieldClass}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setSuccess(false);
+                      setSubmitError("");
+                    }}
                   />
                 </div>
-                <div>
-                  <label
-                    className="text-[12px] font-medium text-[var(--color-text-secondary)]"
-                    htmlFor="contact-email"
-                  >
-                    Email
+                <div className="contact-field-wrap">
+                  <label className="contact-field-label" htmlFor="contact-email">
+                    Email address <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    className={fieldClass}
                     id="contact-email"
-                    name="contact-email"
-                    type="text"
+                    name="email"
+                    type="email"
                     inputMode="email"
                     autoCapitalize="none"
                     autoCorrect="off"
@@ -237,100 +341,181 @@ function ContactPage() {
                     required
                     maxLength={255}
                     autoComplete="email"
-                    placeholder="you@company.com"
+                    placeholder="you@example.com"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className={fieldClass}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setSuccess(false);
+                      setSubmitError("");
+                    }}
                   />
                 </div>
               </div>
 
-              <div className="mt-4">
-                <label
-                  className="text-[12px] font-medium text-[var(--color-text-secondary)]"
-                  htmlFor="contact-message"
-                >
-                  Message
+              <div className="contact-field-wrap">
+                <label className="contact-field-label" htmlFor="contact-message">
+                  Your message <span aria-hidden="true">*</span>
                 </label>
                 <textarea
+                  className={cn(fieldClass, "contact-message-field")}
                   id="contact-message"
-                  name="contact-message"
+                  name="message"
                   required
                   rows={5}
                   maxLength={2000}
                   autoComplete="off"
-                  placeholder="Hosting, partnership, event support, or anything else…"
+                  placeholder="Tell us what you have in mind..."
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  className={cn(fieldClass, "min-h-[8rem] resize-y leading-relaxed")}
+                  onChange={(event) => {
+                    setMessage(event.target.value);
+                    setSuccess(false);
+                    setSubmitError("");
+                  }}
                 />
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  disabled={!canSend}
-                  onClick={() => void sendMessage()}
-                  className="btn-primary gap-2 !min-h-11 !px-5 disabled:pointer-events-none disabled:opacity-45"
-                >
-                  <Send className="size-3.5" strokeWidth={1.75} aria-hidden />
-                  {submitting ? "Sending…" : "Send message"}
-                </button>
-                <Link
-                  to="/host"
-                  className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--brand-accent)] hover:underline"
-                >
-                  Prefer to host?
-                  <ArrowRight className="size-3.5" strokeWidth={1.75} />
-                </Link>
-              </div>
-            </div>
+              {submitError ? (
+                <p className="contact-form-error" role="alert">
+                  {submitError}
+                </p>
+              ) : null}
+              {success ? (
+                <div className="contact-form-success" role="status">
+                  <CheckCircle2 size={20} aria-hidden="true" />
+                  <span>
+                    <strong>Thanks for reaching out!</strong>
+                    <span>Your message has been received.</span>
+                  </span>
+                </div>
+              ) : null}
+
+              <button
+                className="contact-submit"
+                type="submit"
+                disabled={!canSend}
+                aria-busy={submitting}
+                aria-live="polite"
+              >
+                <Send size={17} aria-hidden="true" />
+                {submitting ? "Sending message..." : "Send message"}
+                {!submitting ? <ArrowUpRight size={17} aria-hidden="true" /> : null}
+              </button>
+              <p className="contact-required-note">* Required fields</p>
+            </form>
           </div>
 
           <aside
-            ref={topicsReveal.ref}
-            className={cn(
-              "reveal-up md:col-span-5",
-              topicsReveal.inView && "is-visible",
-            )}
-            style={{
-              transitionDelay: topicsReveal.inView ? "70ms" : undefined,
-            }}
+            className={cn("contact-side-column reveal-up", content.inView && "is-visible")}
+            style={{ transitionDelay: content.inView ? "90ms" : undefined }}
           >
-            <div className="md:sticky md:top-24">
-              <SectionLabel>What you can reach us about</SectionLabel>
-              <h2 className="mt-2 font-display text-[clamp(1.25rem,2.2vw,1.5rem)] tracking-tight text-foreground">
-                A few common reasons people write in.
-              </h2>
-              <ol
-                className={cn(
-                  "stagger-in-fast mt-5 list-none divide-y divide-[var(--color-border)] border-t border-[var(--color-border)]",
-                  topicsReveal.inView && "is-visible",
-                )}
-              >
-                {topics.map((g, i) => (
-                  <li key={g.h} className="py-3.5">
-                    <div className="flex gap-3">
-                      <span
-                        className="mt-0.5 font-display text-[0.95rem] tabular-nums text-[var(--brand-accent)]"
-                        aria-hidden
-                      >
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-[0.95rem] font-semibold tracking-tight text-foreground">
-                          {g.h}
-                        </h3>
-                        <p className="mt-1 text-[13px] leading-[1.55] text-[var(--color-text-secondary)]">
-                          {g.p}
-                        </p>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <section className="contact-info-card" aria-labelledby="contact-info-title">
+              <p className="contact-eyebrow">Here when you need us</p>
+              <h2 id="contact-info-title">Prefer to reach us directly?</h2>
+
+              <div className="contact-info-item">
+                <span className="contact-info-icon">
+                  <Mail size={19} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="contact-info-label">Email us</p>
+                  <a href={`mailto:${links.email}`}>{links.email}</a>
+                </div>
+              </div>
+              <div className="contact-info-item">
+                <span className="contact-info-icon">
+                  <Phone size={19} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="contact-info-label">Give us a call</p>
+                  <a href={links.phoneHref}>+91 86396 48822</a>
+                </div>
+              </div>
+              <div className="contact-info-item contact-info-address">
+                <span className="contact-info-icon">
+                  <MapPin size={19} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="contact-info-label">Our home</p>
+                  <p className="contact-info-city">Hyderabad, India</p>
+                  <a
+                    className="contact-info-full-address"
+                    href={links.address.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {links.address.line}
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <section className="contact-host-card" aria-labelledby="contact-host-title">
+              <span className="contact-host-icon">
+                <CalendarDays size={26} strokeWidth={1.7} aria-hidden="true" />
+              </span>
+              <h2 id="contact-host-title">Have an event in mind?</h2>
+              <p>Bring your community together. We&apos;ll help you get started.</p>
+              <Link to="/host" className="contact-host-link">
+                Host an Event <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            </section>
+
+            <section className="contact-social" aria-labelledby="contact-social-title">
+              <div>
+                <h2 id="contact-social-title">Find us elsewhere.</h2>
+                <p>Let&apos;s stay connected.</p>
+              </div>
+              <div className="contact-social-links">
+                <a
+                  href={links.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Trizen Community on Instagram (opens in a new tab)"
+                >
+                  <Instagram size={19} aria-hidden="true" />
+                </a>
+                <a
+                  href={links.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Trizen Community on LinkedIn (opens in a new tab)"
+                >
+                  <Linkedin size={19} aria-hidden="true" />
+                </a>
+              </div>
+            </section>
           </aside>
+        </div>
+      </section>
+
+      <section ref={faq.ref} className="contact-faq" aria-labelledby="contact-faq-title">
+        <div className="contact-wrap contact-faq-grid">
+          <div className={cn("contact-faq-heading reveal-up", faq.inView && "is-visible")}>
+            <p className="contact-eyebrow">A little help before you reach out</p>
+            <h2 id="contact-faq-title">
+              Good to <em>know.</em>
+            </h2>
+            <p>Quick answers to a few common questions.</p>
+          </div>
+          <div
+            className={cn("contact-faq-list reveal-up", faq.inView && "is-visible")}
+            style={{ transitionDelay: faq.inView ? "90ms" : undefined }}
+          >
+            <Accordion type="single" collapsible>
+              {frequentlyAskedQuestions.map((item, index) => (
+                <AccordionItem
+                  key={item.question}
+                  value={`question-${index}`}
+                  className="contact-faq-item"
+                >
+                  <AccordionTrigger className="contact-faq-trigger">
+                    {item.question}
+                  </AccordionTrigger>
+                  <AccordionContent className="contact-faq-answer">{item.answer}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
         </div>
       </section>
     </div>

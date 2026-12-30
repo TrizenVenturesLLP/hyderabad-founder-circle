@@ -1,0 +1,1242 @@
+.hackathon-listing-page {
+  --hackathon-ivory: #fffbf4;
+  --hackathon-purple: #6a0ce2;
+  --hackathon-purple-dark: #281444;
+  --hackathon-lavender: #efe8ff;
+  --hackathon-lime: #d6ff12;
+  --hackathon-peach: #ffb797;
+  --hackathon-ink: #121015;
+  --hackathon-muted: #554f5e;
+  --hackathon-border: #e5ded6;
+
+  overflow: hidden;
+  background: var(--hackathon-ivory);
+  color: var(--hackathon-ink);
+}
+
+.hackathon-listing-wrap {
+  width: min(100% - 40px, 1280px);
+  margin-inline: auto;
+}
+
+.hackathon-listing-hero {
+  padding-block: 46px 54px;
+  border-bottom: 1px solid var(--hackathon-border);
+  background:
+    radial-gradient(ellipse at 87% 20%, #efe8ffb0, transparent 31%), var(--hackathon-ivory);
+}
+
+.hackathon-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
+  align-items: center;
+  gap: 48px;
+}
+
+.hackathon-listing-eyebrow {
+  color: var(--hackathon-purple);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.hackathon-hero-copy h1 {
+  margin: 14px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(42px, 5.2vw, 68px);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 0.99;
+}
+
+.hackathon-hero-copy h1 em,
+.hackathon-section-heading h2 em {
+  color: var(--hackathon-purple);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+
+.hackathon-hero-copy > p {
+  max-width: 62ch;
+  margin: 18px 0 0;
+  color: var(--hackathon-muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.hackathon-hero-actions,
+.hackathon-card-actions,
+.hackathon-host-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.hackathon-hero-actions {
+  margin-top: 24px;
+}
+
+.hackathon-button {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 17px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hackathon-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+  cursor: pointer;
+}
+
+.hackathon-button:hover {
+  transform: translateY(-2px);
+  border-color: #c9b3eb;
+  color: var(--hackathon-purple);
+}
+
+.hackathon-button.is-primary {
+  border-color: var(--hackathon-purple);
+  background: var(--hackathon-purple);
+  color: #fff;
+}
+
+.hackathon-button.is-primary:hover {
+  border-color: #5510bc;
+  background: #5510bc;
+  color: #fff;
+}
+
+.hackathon-button svg,
+.hackathon-host-actions svg {
+  transition: transform 180ms ease;
+}
+
+.hackathon-button:hover svg,
+.hackathon-host-actions a:hover svg {
+  transform: translateX(3px);
+}
+
+.hackathon-hero-art {
+  position: relative;
+  display: grid;
+  min-height: 245px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #e8def6;
+  border-radius: 24px;
+  background: #f7f1ff;
+}
+
+.hackathon-hero-art svg {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  animation: hackathon-art-enter 550ms ease both;
+}
+
+.hackathon-hero-art-note {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--hackathon-lime);
+  color: var(--hackathon-purple-dark);
+  font-family: Caveat, cursive;
+  font-size: 18px;
+  font-weight: 700;
+  transform: rotate(-4deg);
+}
+
+.hackathon-discovery {
+  padding-block: 52px 72px;
+  scroll-margin-top: 90px;
+}
+
+.hackathon-discovery-heading,
+.hackathon-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.hackathon-discovery-heading h2,
+.hackathon-section-heading h2 {
+  margin: 8px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.hackathon-discovery-heading > div > p,
+.hackathon-section-heading p {
+  margin: 9px 0 0;
+  color: var(--hackathon-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.hackathon-filter-list {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 0;
+  background: #fff;
+}
+
+.hackathon-filter {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hackathon-muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.hackathon-filter span {
+  color: inherit;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
+.hackathon-filter:hover {
+  color: var(--hackathon-purple);
+}
+
+.hackathon-filter.is-active {
+  background: var(--hackathon-purple);
+  color: #fff;
+}
+
+.hackathon-listing-section {
+  margin-top: 48px;
+}
+
+.hackathon-section-heading {
+  margin-bottom: 18px;
+}
+
+.hackathon-section-heading h2 {
+  font-size: clamp(26px, 2.7vw, 34px);
+}
+
+.hackathon-section-count {
+  flex: 0 0 auto;
+  padding: 7px 11px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hackathon-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.hackathon-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.hackathon-card-grid.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hackathon-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 2px 8px #28144408;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+.hackathon-card:hover {
+  transform: translateY(-3px);
+  border-color: #cbb6e9;
+  box-shadow: 0 12px 30px #28144412;
+}
+
+.hackathon-card-featured {
+  display: grid;
+  max-width: 1120px;
+  grid-template-columns: minmax(0, 0.68fr) minmax(0, 1fr);
+  align-items: stretch;
+  margin-inline: auto;
+}
+
+.hackathon-card-art {
+  display: grid;
+  min-height: 220px;
+  overflow: hidden;
+  place-items: center;
+  background: #f4effa;
+  text-decoration: none;
+}
+
+.hackathon-card-featured .hackathon-card-art {
+  height: 380px;
+  min-height: 0;
+  align-self: stretch;
+}
+
+.hackathon-card-art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  transition: transform 250ms ease;
+}
+
+.hackathon-card-featured .hackathon-card-art > img {
+  height: 380px;
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-position: center;
+  object-fit: contain;
+}
+
+.hackathon-card:hover .hackathon-card-art > img {
+  transform: scale(1.025);
+}
+
+.hackathon-card-featured:hover .hackathon-card-art > img {
+  transform: none;
+}
+
+.hackathon-artwork-placeholder {
+  display: flex;
+  width: 100%;
+  min-height: inherit;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 22px;
+  background:
+    radial-gradient(circle at 82% 18%, #d6ff12 0 8%, transparent 8.5%),
+    linear-gradient(140deg, #efe8ff, #f8f3ec 65%);
+  color: var(--hackathon-purple-dark);
+}
+
+.hackathon-artwork-bracket {
+  color: var(--hackathon-purple);
+  font-family: monospace;
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.hackathon-artwork-kicker {
+  color: var(--hackathon-purple);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.hackathon-artwork-placeholder strong {
+  max-width: 18ch;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.hackathon-card-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
+}
+
+.hackathon-card-featured .hackathon-card-body {
+  padding: clamp(22px, 3vw, 36px);
+}
+
+.hackathon-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.hackathon-status {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+}
+
+.hackathon-status.is-completed {
+  background: #f0ece7;
+  color: #5c555e;
+}
+
+.hackathon-status.is-open {
+  background: #edf8e8;
+  color: #2f6d2d;
+}
+
+.hackathon-status.is-soon {
+  background: var(--hackathon-lavender);
+  color: var(--hackathon-purple);
+}
+
+.hackathon-status.is-closed {
+  background: #f3f0ed;
+  color: #655e68;
+}
+
+.hackathon-card-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--hackathon-purple);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.hackathon-card-body h3 {
+  margin: 14px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+.hackathon-card:not(.hackathon-card-featured) .hackathon-card-body h3 {
+  font-size: 21px;
+}
+
+.hackathon-card-tagline {
+  margin: 6px 0 0;
+  color: var(--hackathon-purple);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 19px;
+  font-style: italic;
+  line-height: 1.2;
+}
+
+.hackathon-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 10px 0 0;
+  color: var(--hackathon-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.hackathon-card-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 14px;
+  color: var(--hackathon-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.hackathon-card-location svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--hackathon-purple);
+}
+
+.hackathon-card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+
+.hackathon-card-stats > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.hackathon-card-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--hackathon-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.hackathon-card-stats dt svg {
+  flex: 0 0 auto;
+  color: var(--hackathon-purple);
+}
+
+.hackathon-card-stats dd {
+  overflow-wrap: anywhere;
+  margin: 5px 0 0;
+  color: var(--hackathon-ink);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.hackathon-track-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hackathon-track-list li {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--hackathon-lavender);
+  color: var(--hackathon-purple-dark);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.hackathon-card-actions {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.hackathon-card-actions .hackathon-button {
+  min-height: 42px;
+  padding-inline: 13px;
+  font-size: 12px;
+}
+
+.hackathon-empty-state {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  min-height: 150px;
+  padding: 24px 28px;
+  border: 1px solid #e5d7f7;
+  border-radius: 20px;
+  background: var(--hackathon-lavender);
+}
+
+.hackathon-empty-state.is-compact {
+  min-height: 110px;
+}
+
+.hackathon-empty-art {
+  position: relative;
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--hackathon-purple);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 48px;
+}
+
+.hackathon-empty-art i {
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--hackathon-lavender);
+  border-radius: 50%;
+  background: var(--hackathon-lime);
+}
+
+.hackathon-empty-state h3,
+.hackathon-empty-results h3,
+.hackathon-load-error h3 {
+  margin: 5px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.hackathon-empty-state p,
+.hackathon-empty-results p,
+.hackathon-load-error p {
+  margin: 6px 0 0;
+  color: var(--hackathon-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.hackathon-empty-results {
+  padding: 24px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.hackathon-empty-results.is-compact {
+  padding: 20px 22px;
+}
+
+.hackathon-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 28px;
+  padding: 22px;
+  border: 1px solid #e5d7f7;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.hackathon-load-error button {
+  display: inline-flex;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hackathon-purple);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hackathon-partners {
+  padding-block: 48px 64px;
+  border-top: 1px solid var(--hackathon-border);
+  background: #fff;
+}
+
+.hackathon-partner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.hackathon-partner-mark {
+  display: flex;
+  min-height: 86px;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 16px;
+  background: var(--hackathon-ivory);
+  color: var(--hackathon-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hackathon-host-cta {
+  padding-block: 44px;
+  background: var(--hackathon-lime);
+}
+
+.hackathon-host-cta-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 34px;
+}
+
+.hackathon-host-cta-inner > div:first-child {
+  max-width: 680px;
+}
+
+.hackathon-host-cta-inner > div:first-child > span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.hackathon-host-cta h2 {
+  margin: 9px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 760;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+
+.hackathon-host-cta p {
+  max-width: 62ch;
+  margin: 9px 0 0;
+  color: #383341;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.hackathon-host-actions {
+  flex: 0 0 auto;
+}
+
+.hackathon-host-actions a {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 17px;
+  border-radius: 999px;
+  color: var(--hackathon-ink);
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+  transition: transform 180ms ease;
+}
+
+.hackathon-host-actions a:first-child {
+  background: #121015;
+  color: #fff;
+}
+
+.hackathon-host-actions a:hover {
+  transform: translateY(-2px);
+}
+
+.hackathon-hero-skeleton,
+.hackathon-skeleton-card {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 20px;
+  background: #fff;
+}
+
+.hackathon-hero-skeleton {
+  grid-template-columns: 1fr 0.6fr;
+  min-height: 290px;
+  margin-top: 40px;
+}
+
+.hackathon-hero-skeleton > div,
+.hackathon-skeleton-card > div {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  padding: 28px;
+}
+
+.hackathon-hero-skeleton span,
+.hackathon-skeleton-card span,
+.hackathon-hero-skeleton i,
+.hackathon-skeleton-card i {
+  display: block;
+  min-height: 18px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f1ecf5, #faf7f2, #f1ecf5);
+  background-size: 200% 100%;
+  animation: hackathon-skeleton 1.3s linear infinite;
+}
+
+.hackathon-hero-skeleton span:first-child,
+.hackathon-skeleton-card span:first-child {
+  width: 50%;
+}
+
+.hackathon-hero-skeleton span:nth-child(2),
+.hackathon-skeleton-card span:nth-child(2) {
+  width: 80%;
+  min-height: 38px;
+}
+
+.hackathon-hero-skeleton i,
+.hackathon-skeleton-card i {
+  min-height: 180px;
+  background-color: #f5effa;
+}
+
+.hackathon-skeleton-card {
+  grid-template-columns: 0.8fr 1fr;
+  min-height: 300px;
+  margin-top: 24px;
+}
+
+.hackathon-skeleton-card > i {
+  min-height: 300px;
+}
+
+@keyframes hackathon-art-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hackathon-skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .hackathon-hero-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(230px, 0.8fr);
+    gap: 28px;
+  }
+
+  .hackathon-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hackathon-card-grid:not(.is-two) .hackathon-card:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 767px) {
+  .hackathon-listing-wrap {
+    width: min(100% - 36px, 560px);
+  }
+
+  .hackathon-listing-hero {
+    padding-block: 34px 38px;
+  }
+
+  .hackathon-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .hackathon-hero-copy h1 {
+    margin-top: 12px;
+    font-size: clamp(38px, 10vw, 48px);
+  }
+
+  .hackathon-hero-copy > p {
+    margin-top: 13px;
+    font-size: 14px;
+  }
+
+  .hackathon-hero-actions {
+    margin-top: 18px;
+  }
+
+  .hackathon-hero-art {
+    min-height: 180px;
+    border-radius: 18px;
+  }
+
+  .hackathon-hero-art svg {
+    width: min(100%, 290px);
+  }
+
+  .hackathon-discovery {
+    padding-block: 36px 48px;
+  }
+
+  .hackathon-discovery-heading,
+  .hackathon-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .hackathon-discovery-heading h2 {
+    font-size: 29px;
+  }
+
+  .hackathon-filter-list {
+    width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    border-radius: 0;
+  }
+
+  .hackathon-filter {
+    min-height: 38px;
+    padding-inline: 11px;
+  }
+
+  .hackathon-listing-section {
+    margin-top: 36px;
+  }
+
+  .hackathon-section-heading {
+    margin-bottom: 15px;
+  }
+
+  .hackathon-section-count {
+    display: none;
+  }
+
+  .hackathon-card-grid,
+  .hackathon-card-grid.is-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hackathon-card-grid:not(.is-two) .hackathon-card:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .hackathon-card-featured {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hackathon-card-featured .hackathon-card-art {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1 / 0.78;
+  }
+
+  .hackathon-card-art {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .hackathon-card-art > img {
+    max-height: none;
+  }
+
+  .hackathon-card-featured .hackathon-card-art > img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+  }
+
+  .hackathon-card-body,
+  .hackathon-card-featured .hackathon-card-body {
+    padding: 17px;
+  }
+
+  .hackathon-card-body h3 {
+    font-size: 22px;
+  }
+
+  .hackathon-card-stats > div {
+    padding: 8px;
+  }
+
+  .hackathon-card-stats dd {
+    font-size: 12px;
+  }
+
+  .hackathon-empty-state {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .hackathon-empty-art {
+    width: 52px;
+    height: 52px;
+    font-size: 36px;
+  }
+
+  .hackathon-empty-art i {
+    width: 14px;
+    height: 14px;
+  }
+
+  .hackathon-empty-state h3,
+  .hackathon-empty-results h3,
+  .hackathon-load-error h3 {
+    font-size: 19px;
+  }
+
+  .hackathon-load-error {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-top: 20px;
+    padding: 18px;
+  }
+
+  .hackathon-partners {
+    padding-block: 36px 42px;
+  }
+
+  .hackathon-partner-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hackathon-host-cta {
+    padding-block: 34px;
+  }
+
+  .hackathon-host-cta-inner {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .hackathon-host-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hackathon-host-actions a {
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  .hackathon-hero-skeleton,
+  .hackathon-skeleton-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hackathon-hero-skeleton {
+    min-height: 0;
+    margin-top: 26px;
+  }
+
+  .hackathon-hero-skeleton i {
+    min-height: 150px;
+    margin: 0 20px 20px;
+  }
+
+  .hackathon-skeleton-card > i {
+    min-height: 190px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hackathon-listing-page *,
+  .hackathon-listing-page *::before,
+  .hackathon-listing-page *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.hackathon-generic-details {
+  --hackathon-ivory: #fffbf4;
+  --hackathon-purple: #6a0ce2;
+  --hackathon-purple-dark: #281444;
+  --hackathon-border: #e5ded6;
+  --hackathon-ink: #121015;
+  --hackathon-muted: #554f5e;
+
+  min-height: 65vh;
+  padding-block: 34px 72px;
+  background: var(--hackathon-ivory);
+  color: var(--hackathon-ink);
+}
+
+.hackathon-generic-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--hackathon-muted);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.hackathon-generic-back:hover {
+  color: var(--hackathon-purple);
+}
+
+.hackathon-generic-card {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1fr);
+  overflow: hidden;
+  margin-top: 20px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 54px #2814440d;
+}
+
+.hackathon-generic-art {
+  display: grid;
+  min-height: 390px;
+  place-items: center;
+  overflow: hidden;
+  background: #f4effa;
+}
+
+.hackathon-generic-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 390px;
+  object-fit: cover;
+}
+
+.hackathon-generic-placeholder {
+  display: flex;
+  width: 100%;
+  min-height: 390px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 28px;
+  background:
+    radial-gradient(circle at 82% 18%, #d6ff12 0 8%, transparent 8.5%),
+    linear-gradient(140deg, #efe8ff, #f8f3ec 65%);
+  color: var(--hackathon-purple-dark);
+}
+
+.hackathon-generic-placeholder span {
+  color: var(--hackathon-purple);
+  font-family: monospace;
+  font-size: 48px;
+  font-weight: 750;
+}
+
+.hackathon-generic-placeholder strong {
+  max-width: 16ch;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: 28px;
+  line-height: 1.05;
+}
+
+.hackathon-generic-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(24px, 5vw, 56px);
+}
+
+.hackathon-generic-status {
+  display: inline-flex;
+  min-height: 27px;
+  align-items: center;
+  padding-inline: 10px;
+  border-radius: 999px;
+  background: #f0ece7;
+  color: var(--hackathon-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hackathon-generic-content h1 {
+  margin: 18px 0 0;
+  font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+}
+
+.hackathon-generic-description {
+  margin: 14px 0 0;
+  color: var(--hackathon-muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.hackathon-generic-facts {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  margin: 24px 0 0;
+}
+
+.hackathon-generic-facts > div {
+  padding: 13px 15px;
+  border: 1px solid var(--hackathon-border);
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.hackathon-generic-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--hackathon-purple);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.hackathon-generic-facts dd {
+  margin: 6px 0 0;
+  color: var(--hackathon-ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.hackathon-generic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+@media (max-width: 767px) {
+  .hackathon-generic-details {
+    padding-block: 24px 48px;
+  }
+
+  .hackathon-generic-card {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 16px;
+  }
+
+  .hackathon-generic-art,
+  .hackathon-generic-art img,
+  .hackathon-generic-placeholder {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .hackathon-generic-content {
+    padding: 22px;
+  }
+}

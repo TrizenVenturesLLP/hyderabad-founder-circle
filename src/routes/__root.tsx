@@ -165,12 +165,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const communityDesign =
-    pathname === "/" ||
-    pathname === "/events" ||
-    pathname === "/events/" ||
-    /^\/events\/[^/]+\/?$/.test(pathname);
   const isBookingPage = pathname.startsWith("/book/");
+  const communityDesign = !isBookingPage;
   const isAuthShell =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/admin-login") ||
