@@ -113,7 +113,7 @@ export const Route = createFileRoute("/")({
                 },
                 speakable: {
                   "@type": "SpeakableSpecification",
-                  cssSelector: ["#home-answer", "#home-faq-title"],
+                  cssSelector: ["#home-answer", "#home-event-types-answer", "#home-faq-title"],
                 },
               },
               {
@@ -122,6 +122,7 @@ export const Route = createFileRoute("/")({
                 url: `${siteUrl}/#home-faq`,
                 inLanguage: "en-IN",
                 isPartOf: { "@id": `${siteUrl}/#webpage` },
+                publisher: { "@id": `${siteUrl}/#organization` },
                 mainEntity: faqs.map(({ q, a }) => ({
                   "@type": "Question",
                   name: q,
@@ -440,7 +441,7 @@ function Home() {
         aria-labelledby="home-event-types-title"
       >
         <h2 id="home-event-types-title">What kinds of events can I find?</h2>
-        <p>
+        <p id="home-event-types-answer">
           Trizen Community lists events hosted by local groups in Hyderabad. Find sessions for
           learning, work, music, and social time. Each event has its own page with the time, venue,
           price, and sign-up steps. Hosts set those details, so check the listing before you go.
