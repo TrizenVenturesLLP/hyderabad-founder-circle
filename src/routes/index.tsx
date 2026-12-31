@@ -432,13 +432,25 @@ function Home() {
           <Link to="/events">All events ↗</Link>
         </div>
         {upcoming.length === 1 ? (
-          <div data-reveal>
-            <FeaturedEvent event={upcoming[0]} />
+          <div
+            className="event-tiles upcoming-event-rail"
+            data-reveal
+            tabIndex={0}
+            role="region"
+            aria-label="Upcoming events"
+          >
+            <EventCard meetup={upcoming[0]} size="compact" />
           </div>
         ) : upcoming.length ? (
-          <div className="event-tiles" data-reveal>
+          <div
+            className="event-tiles upcoming-event-rail"
+            data-reveal
+            tabIndex={0}
+            role="region"
+            aria-label="Upcoming events"
+          >
             {upcoming.map((e) => (
-              <EventCard key={e.slug} meetup={e} />
+              <EventCard key={e.slug} meetup={e} size="compact" />
             ))}
           </div>
         ) : (

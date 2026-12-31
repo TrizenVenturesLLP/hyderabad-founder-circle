@@ -1,6 +1,8 @@
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
+import "@/components/hackathon/hackathon-detail.css";
+import { UpcomingHackathonDetails } from "@/components/hackathon/UpcomingHackathonDetails";
 import { HackathonDomains } from "@/components/hackathon/HackathonDomains";
 import { HackathonHero } from "@/components/hackathon/HackathonHero";
 import { HackathonVenueSection } from "@/components/hackathon/HackathonVenue";
@@ -124,7 +126,7 @@ function HackathonDetailsPage() {
 
   if (details) {
     return (
-      <main className="bg-(--color-background)">
+      <main className="mrdu-detail-page">
         <div className="page-container py-4">
           <Link
             to="/hackathon"
@@ -137,13 +139,56 @@ function HackathonDetailsPage() {
         <HackathonHero
           details={details}
           registrationOpen={hackathonRegistrationHref(event) !== null}
+          registrationStatus={isMeetupCompleted(event) ? "Completed" : "Coming Soon"}
         />
+        <nav className="mrdu-section-nav" aria-label="Hackathon sections">
+          <div className="page-container">
+            <a href="#overview">Overview</a>
+            <a href="#domains">Competition tracks</a>
+            <a href="#experience">Experience</a>
+            <a href="#venue">Venue & contacts</a>
+            <span className="mrdu-event-status">{meetupStatusLabel(event)}</span>
+          </div>
+        </nav>
+        <section id="overview" className="mrdu-overview page-container">
+          <div>
+            <p className="mrdu-section-label">The challenge</p>
+            <h2>
+              One idea.
+              <br />
+              <em>A working prototype.</em>
+            </h2>
+            <p>
+              Choose a competition track, bring your team and build a solution to a real-world
+              problem. Explore the domains below and contact the organizers for event queries.
+            </p>
+          </div>
+          <dl className="mrdu-summary">
+            <div>
+              <dt>Prize pool</dt>
+              <dd>{details.prizePool}</dd>
+            </div>
+            <div>
+              <dt>Competition tracks</dt>
+              <dd>{details.domains.length} domains</dd>
+            </div>
+            <div>
+              <dt>Team size</dt>
+              <dd>{details.venue.teamSize}</dd>
+            </div>
+            <div>
+              <dt>Event format</dt>
+              <dd>{details.venue.format}</dd>
+            </div>
+          </dl>
+        </section>
         <HackathonDomains domains={details.domains} />
         <HackathonVenueSection venue={details.venue} coordinators={details.coordinators} />
       </main>
     );
   }
 
+  if (event.hackathonContent) return <UpcomingHackathonDetails event={event} />;
   return <GenericHackathonDetails event={event} />;
 }
 
@@ -190,6 +235,60 @@ function GenericHackathonDetails({ event }: { event: Meetup }) {
                 <dd>{[event.venue, event.area, event.city].filter(Boolean).join(" · ")}</dd>
               </div>
             </dl>
+            {event.hackathonContent ? (
+              <div className="space-y-8 mt-8">
+                <section aria-label="Event details">
+                  <h2 className="text-xl font-bold">{event.hackathonContent.theme}</h2>
+                  <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <dt>Prize pool</dt>
+                      <dd className="text-2xl font-bold">
+                        ₹{event.hackathonContent.prizePoolInr.toLocaleString("en-IN")}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Duration</dt>
+                      <dd>{event.hackathonContent.duration}</dd>
+                    </div>
+                    <div>
+                      <dt>Team size</dt>
+                      <dd>Up to {event.hackathonContent.maxTeamSize} participants</dd>
+                    </div>
+                    <div>
+                      <dt>Eligibility</dt>
+                      <dd>{event.hackathonContent.eligibility}</dd>
+                    </div>
+                  </dl>
+                </section>
+                <section aria-label="Hackathon domains">
+                  <h2 className="text-xl font-bold">Hackathon domains</h2>
+                  <div className="mt-4 grid gap-4">
+                    {event.hackathonContent.domains.map((domain) => (
+                      <article
+                        key={domain.id}
+                        className="rounded-2xl border border-purple-200 bg-purple-50 p-5"
+                      >
+                        <h3 className="font-bold">{domain.name}</h3>
+                        <p className="mt-2 text-sm leading-relaxed">{domain.description}</p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+                <section aria-label="Two-day schedule">
+                  <h2 className="text-xl font-bold">Two days to build and present</h2>
+                  {event.hackathonContent.schedule.map((day) => (
+                    <article key={day.title} className="mt-4">
+                      <h3 className="font-bold">{day.title}</h3>
+                      <p className="mt-2 text-sm leading-relaxed">{day.description}</p>
+                    </article>
+                  ))}
+                </section>
+                <section>
+                  <h2 className="text-xl font-bold">Problem statements</h2>
+                  <p className="mt-2 text-sm">{event.hackathonContent.problemStatementsNotice}</p>
+                </section>
+              </div>
+            ) : null}
             <div className="hackathon-generic-actions">
               {registrationHref ? (
                 registrationHref.startsWith("/") ? (

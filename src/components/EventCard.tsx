@@ -90,7 +90,7 @@ export function EventCard({
         params={{ slug: meetup.slug }}
         className={cn(
           "relative block overflow-hidden bg-(--color-background-alt)",
-          compact ? "aspect-16/10" : "aspect-4/3",
+          compact ? "aspect-16/10 event-card-compact-art" : "aspect-4/3",
         )}
       >
         <picture className="absolute inset-0">
@@ -131,7 +131,11 @@ export function EventCard({
           </span>
         ) : null}
 
-        <div className={cn("absolute inset-x-0 bottom-0", compact ? "p-3" : "p-3.5 md:p-4")}>
+        <div
+          className={cn(
+            compact ? "event-card-compact-copy" : "absolute inset-x-0 bottom-0 p-3.5 md:p-4",
+          )}
+        >
           {meetup.organization?.name ? (
             <p
               className={cn(
@@ -222,7 +226,9 @@ export function EventCard({
               className={cn("btn-primary min-w-0 flex-1 justify-center gap-1.5 px-3!", buttonSize)}
             >
               <CalendarCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
-              RSVP
+              {meetup.slug === "casa-goa-new-year-rooftop-experience-2026"
+                ? "Book Tickets"
+                : "RSVP"}
             </RsvpButton>
           ) : null}
         </div>

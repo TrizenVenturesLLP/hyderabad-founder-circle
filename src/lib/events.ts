@@ -63,6 +63,22 @@ export type Meetup = {
   format: "Offline" | "Online" | "Hybrid";
   status: "open" | "coming-soon" | "completed";
   blurb: string;
+  hackathonContent?: {
+    theme: string;
+    duration: string;
+    prizePoolInr: number;
+    maxTeamSize: number;
+    potentialCapacity: number;
+    finalistTeams: number;
+    eligibility: string;
+    problemStatementsNotice: string;
+    organizers?: { name: string; role: string }[];
+    committeeNotice?: string;
+    juryNotice?: string;
+    perks?: { title: string; description: string }[];
+    domains: { id: string; name: string; description: string }[];
+    schedule: { title: string; description: string }[];
+  };
   hosts?: CommunityHost[];
   guestFounder?: GuestFounder;
   speakers?: EventSpeaker[];
@@ -392,6 +408,7 @@ export function mapApiEventToMeetup(raw: Record<string, unknown>): Meetup {
     format: (raw.format as Meetup["format"]) || "Offline",
     status: (raw.status as Meetup["status"]) || "open",
     blurb: String(raw.blurb || ""),
+    hackathonContent: raw.hackathonContent as Meetup["hackathonContent"],
     hosts: Array.isArray(raw.hosts) ? (raw.hosts as CommunityHost[]) : undefined,
     guestFounder: hasGuest ? guest : undefined,
     speakers,

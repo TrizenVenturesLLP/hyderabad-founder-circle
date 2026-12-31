@@ -101,8 +101,29 @@ function HackathonCard({ entry, featured = false }: { entry: HackathonEntry; fea
         },
         { label: "Team size", value: details.venue.teamSize, Icon: Users },
       ]
-    : [];
-  const tracks = details?.domains ?? [];
+    : event.hackathonContent
+      ? [
+          {
+            label: "Prize pool",
+            value: `₹${event.hackathonContent.prizePoolInr.toLocaleString("en-IN")}`,
+            Icon: Trophy,
+          },
+          { label: "Duration", value: "2 days · 9 AM–5 PM", Icon: Clock3 },
+          {
+            label: "Team size",
+            value: `Up to ${event.hackathonContent.maxTeamSize} members`,
+            Icon: Users,
+          },
+        ]
+      : [];
+  const tracks =
+    details?.domains ??
+    event.hackathonContent?.domains.map((domain) => ({
+      id: domain.id,
+      shortName: domain.name.split(" & ")[0],
+    })) ??
+    [];
+  const tagline = details?.tagline || event.hackathonContent?.theme;
 
   return (
     <article
@@ -112,7 +133,7 @@ function HackathonCard({ entry, featured = false }: { entry: HackathonEntry; fea
       <Link
         to="/hackathon/$slug"
         params={{ slug: detailSlug }}
-        className="hackathon-card-art"
+        className={cn("hackathon-card-art", event.hackathonContent && "hackathon-card-art-dark")}
         aria-label={`View details for ${event.title}`}
       >
         <HackathonArtwork event={event} priority={featured} />
@@ -127,11 +148,13 @@ function HackathonCard({ entry, featured = false }: { entry: HackathonEntry; fea
         </div>
         <div>
           <h3 id={`hackathon-title-${event.slug}`}>{event.title}</h3>
-          {details?.tagline ? <p className="hackathon-card-tagline">{details.tagline}</p> : null}
+          {tagline ? <p className="hackathon-card-tagline">{tagline}</p> : null}
           <p className="hackathon-card-description">
-            {event.blurb ||
-              details?.blurb ||
-              "Explore the hackathon details and event information."}
+            {event.hackathonContent
+              ? "A two-day AI and emerging technology hackathon by Trizen Community for NxtWave – NIAT. Build on Day 1; the top 10 teams present in the final round on Day 2."
+              : event.blurb ||
+                details?.blurb ||
+                "Explore the hackathon details and event information."}
           </p>
         </div>
         <div className="hackathon-card-location">
@@ -174,7 +197,15 @@ function HackathonCard({ entry, featured = false }: { entry: HackathonEntry; fea
                 Register Now <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             )
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="hackathon-button disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {isMeetupCompleted(event) ? "Completed" : "Coming Soon"}
+            </button>
+          )}
           <Link to="/hackathon/$slug" params={{ slug: detailSlug }} className="hackathon-button">
             {isMeetupCompleted(event) ? "Explore Hackathon" : "View Details"}
             <ArrowRight size={16} aria-hidden="true" />

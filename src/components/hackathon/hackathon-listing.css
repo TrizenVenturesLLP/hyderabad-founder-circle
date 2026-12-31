@@ -295,7 +295,7 @@
 .hackathon-card-featured {
   display: grid;
   max-width: 1120px;
-  grid-template-columns: minmax(0, 0.68fr) minmax(0, 1fr);
+  grid-template-columns: minmax(240px, 30%) minmax(0, 1fr);
   align-items: stretch;
   margin-inline: auto;
 }
@@ -310,7 +310,8 @@
 }
 
 .hackathon-card-featured .hackathon-card-art {
-  height: 380px;
+  height: 100%;
+  min-height: 380px;
   min-height: 0;
   align-self: stretch;
 }
@@ -323,10 +324,13 @@
   object-fit: contain;
   transition: transform 250ms ease;
 }
+.hackathon-card-art.hackathon-card-art-dark {
+  background: #21132f;
+}
 
 .hackathon-card-featured .hackathon-card-art > img {
-  height: 380px;
-  width: auto;
+  height: 100%;
+  width: 100%;
   max-width: 100%;
   max-height: 100%;
   object-position: center;

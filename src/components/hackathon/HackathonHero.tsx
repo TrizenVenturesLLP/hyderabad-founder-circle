@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 interface HackathonHeroProps {
   details: HackathonDetails;
   registrationOpen?: boolean;
+  registrationStatus?: "Completed" | "Coming Soon";
 }
 
 const scrollRevealOpts = {
@@ -42,7 +43,11 @@ const experienceHighlights = [
   { title: "Food Provided", description: "Meals & Red Bull drinks", Icon: Utensils },
 ];
 
-export function HackathonHero({ details, registrationOpen = true }: HackathonHeroProps) {
+export function HackathonHero({
+  details,
+  registrationOpen = true,
+  registrationStatus = "Coming Soon",
+}: HackathonHeroProps) {
   const {
     university,
     accreditation,
@@ -67,7 +72,7 @@ export function HackathonHero({ details, registrationOpen = true }: HackathonHer
   const partnersReveal = useInView<HTMLDivElement>(scrollRevealOpts);
 
   return (
-    <section className="relative overflow-hidden border-b border-(--color-border) bg-(--color-background)">
+    <section className="mrdu-hero relative overflow-hidden border-b border-(--color-border) bg-(--color-background)">
       <div
         className="pointer-events-none absolute inset-0"
         aria-hidden
@@ -117,30 +122,30 @@ export function HackathonHero({ details, registrationOpen = true }: HackathonHer
           </div>
         </div>
 
-        <div className="grid items-center gap-8 py-7 md:py-9 lg:grid-cols-[minmax(0,1fr)_minmax(260px,330px)] lg:gap-10">
+        <div className="grid items-center gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)] lg:gap-16">
           <div>
-            <p className="hero-reveal inline-flex items-center gap-1.5 rounded border border-(--color-border) bg-white px-2 py-0.5 text-[11px] font-medium text-(--color-text-secondary)">
+            <p className="mrdu-eyebrow hero-reveal inline-flex items-center gap-1.5 rounded border border-(--color-border) bg-white px-2 py-0.5 text-[11px] font-medium text-(--color-text-secondary)">
               <Zap className="size-3 text-(--brand-accent)" />
               {motto}
             </p>
 
-            <h1 className="hero-reveal hero-reveal-delay-1 mt-3.5 max-w-[14ch] font-display text-3xl leading-[1.05] font-bold tracking-[-0.03em] text-foreground sm:text-4xl md:text-[2.75rem]">
+            <h1 className="hero-reveal hero-reveal-delay-1 mt-5 max-w-[14ch] text-balance font-display text-4xl leading-[1.02] font-bold tracking-[-0.045em] text-foreground sm:text-5xl lg:text-6xl">
               {title}
             </h1>
 
-            <p className="hero-reveal hero-reveal-delay-1 mt-2.5 font-display text-base font-semibold text-(--brand-accent) sm:text-lg">
+            <p className="mrdu-tagline hero-reveal hero-reveal-delay-1 mt-2.5 font-display text-base font-semibold text-(--brand-accent) sm:text-lg">
               {tagline}
             </p>
 
-            <p className="hero-reveal hero-reveal-delay-2 mt-2 max-w-2xl text-sm leading-relaxed text-(--color-text-secondary)">
+            <p className="hero-reveal hero-reveal-delay-2 mt-4 max-w-xl text-base leading-7 text-(--color-text-secondary)">
               {blurb}
             </p>
 
-            <dl className="hero-reveal hero-reveal-delay-2 mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1">
+            <dl className="hero-reveal hero-reveal-delay-2 mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {facts.map(({ label, value, Icon }) => (
                 <div
                   key={label}
-                  className="rounded-md border border-(--color-border) bg-white p-2.5"
+                  className="min-w-0 rounded-xl border border-(--color-border) bg-white p-4"
                 >
                   <dt className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.06em] text-(--color-text-muted) uppercase">
                     <span className="grid size-5 place-items-center rounded bg-(--brand-accent-soft) text-(--brand-accent)">
@@ -159,29 +164,37 @@ export function HackathonHero({ details, registrationOpen = true }: HackathonHer
               {registrationOpen ? (
                 <Link
                   to="/hackathon/register"
-                  className="btn-primary group/cta inline-flex min-h-10 items-center justify-center gap-2 px-5 text-sm font-medium"
+                  className="btn-primary group/cta inline-flex min-h-12 items-center justify-center gap-2 px-6 text-sm font-semibold"
                 >
                   Register for Hackathon
                   <ArrowRight className="size-4 transition-transform group-hover/cta:translate-x-0.5" />
                 </Link>
-              ) : null}
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="btn-secondary inline-flex min-h-12 items-center justify-center px-6 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {registrationStatus}
+                </button>
+              )}
               <a
                 href="#domains"
-                className="btn-secondary inline-flex min-h-10 items-center justify-center px-5 text-sm font-medium"
+                className="btn-secondary inline-flex min-h-12 items-center justify-center px-6 text-sm font-semibold"
               >
-                Explore 4 domains
+                Explore {details.domains.length} domains
               </a>
               <a
                 href="#venue"
-                className="inline-flex items-center justify-center gap-1.5 px-2 text-sm font-semibold text-(--brand-accent) hover:underline"
+                className="inline-flex min-h-12 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-(--brand-accent) hover:underline"
               >
                 <MapPin className="size-4" /> Venue & campus info
               </a>
             </div>
           </div>
 
-          <div className="hero-card-reveal hero-reveal-delay-2 relative mx-auto w-full max-w-[300px] lg:max-w-[330px]">
-            <div className="relative overflow-hidden rounded-lg border border-(--color-border) bg-white p-1 shadow-(--shadow-card)">
+          <div className="mrdu-poster hero-card-reveal hero-reveal-delay-2 relative mx-auto w-full max-w-[380px]">
+            <div className="relative overflow-hidden rounded-2xl border border-(--color-border) bg-white p-2 shadow-(--shadow-card)">
               <img
                 src={mrduPoster}
                 alt={`${title} official event poster`}
@@ -192,7 +205,11 @@ export function HackathonHero({ details, registrationOpen = true }: HackathonHer
           </div>
         </div>
 
-        <div ref={perksReveal.ref} className="border-t border-(--color-border) py-5">
+        <div
+          id="experience"
+          ref={perksReveal.ref}
+          className="mrdu-experience border-t border-(--color-border) py-5"
+        >
           <p
             className={cn(
               "reveal-fade text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase",
@@ -235,16 +252,16 @@ export function HackathonHero({ details, registrationOpen = true }: HackathonHer
               In collaboration with
             </p>
             <div
-              className="partner-marquee mt-2.5"
+              className="mrdu-partners mt-2.5"
               role="region"
               aria-label="Collaboration partners"
               tabIndex={0}
             >
-              <div className="partner-marquee__track">
-                {[false, true].map((isDuplicate) => (
+              <div>
+                {[false].map((isDuplicate) => (
                   <ul
                     key={String(isDuplicate)}
-                    className="partner-marquee__group"
+                    className="mrdu-partner-list"
                     aria-hidden={isDuplicate || undefined}
                   >
                     {partners.map((partner) => (

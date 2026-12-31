@@ -40,6 +40,10 @@ export function HackathonDomains({ domains }: HackathonDomainsProps) {
         </div>
 
         <ul
+          style={{
+            gridTemplateColumns:
+              domains.length === 3 ? "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" : undefined,
+          }}
           className={cn(
             "reveal-up mt-5 grid gap-3 [transition-delay:80ms] sm:grid-cols-2 lg:grid-cols-4",
             inView && "is-visible",
@@ -51,7 +55,7 @@ export function HackathonDomains({ domains }: HackathonDomainsProps) {
               <li
                 key={domain.id}
                 className={cn(
-                  "group relative flex flex-col border border-(--color-border) bg-white p-4 transition-[border-color,box-shadow] duration-200 hover:border-(--brand-accent)/50 hover:shadow-md sm:p-5",
+                  "group relative flex flex-col overflow-hidden rounded-2xl border border-(--color-border) bg-white p-5 transition-[border-color,box-shadow] duration-200 hover:border-(--brand-accent)/50 hover:shadow-md sm:p-6",
                   "before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:origin-left before:scale-x-0 before:bg-(--brand-accent) before:transition-transform before:duration-300 hover:before:scale-x-100",
                 )}
               >
@@ -64,13 +68,13 @@ export function HackathonDomains({ domains }: HackathonDomainsProps) {
                   </span>
                 </div>
 
-                <h3 className="mt-3.5 font-display text-base font-bold text-foreground">
+                <h3 className="mt-5 font-display text-lg font-bold text-foreground">
                   {domain.name}
                 </h3>
                 <p className="mt-1 text-[12.5px] font-medium leading-snug text-(--brand-primary)">
                   {domain.tagline}
                 </p>
-                <p className="mt-2.5 border-t border-(--color-border) pt-2.5 text-[12.5px] leading-relaxed text-(--color-text-secondary)">
+                <p className="mt-4 border-t border-(--color-border) pt-4 text-sm leading-relaxed text-(--color-text-secondary)">
                   {domain.description}
                 </p>
               </li>

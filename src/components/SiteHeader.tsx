@@ -54,9 +54,11 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
 export function SiteHeader({
   communityDesign = false,
   checkoutDesign = false,
+  hideHostCta = false,
 }: {
   communityDesign?: boolean;
   checkoutDesign?: boolean;
+  hideHostCta?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -124,16 +126,18 @@ export function SiteHeader({
                 />
               </Link>
             ))}
-            <Link
-              to="/host"
-              className="btn-primary ml-4 !min-h-10 !rounded-full !gap-2.5 px-5! text-[12.5px]! font-semibold!"
-            >
-              {!communityDesign && (
-                <CalendarPlus className="size-3.5" strokeWidth={1.75} aria-hidden />
-              )}
-              Host an Event
-              {communityDesign && <ArrowUpRight size={16} aria-hidden />}
-            </Link>
+            {!hideHostCta && (
+              <Link
+                to="/host"
+                className="btn-primary ml-4 !min-h-10 !rounded-full !gap-2.5 px-5! text-[12.5px]! font-semibold!"
+              >
+                {!communityDesign && (
+                  <CalendarPlus className="size-3.5" strokeWidth={1.75} aria-hidden />
+                )}
+                Host an Event
+                {communityDesign && <ArrowUpRight size={16} aria-hidden />}
+              </Link>
+            )}
           </nav>
         ) : null}
 
@@ -144,7 +148,7 @@ export function SiteHeader({
           </div>
         ) : null}
 
-        {communityDesign && !checkoutDesign && (
+        {communityDesign && !checkoutDesign && !hideHostCta && (
           <Link to="/host" className="community-mobile-host lg:hidden">
             Host an Event <ArrowUpRight size={14} aria-hidden />
           </Link>

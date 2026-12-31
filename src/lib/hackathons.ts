@@ -21,6 +21,7 @@ export function hackathonDetailsForEvent(
 
 export function hackathonPosterForEvent(event: Meetup) {
   if (event.coverImage) return event.coverImage;
+  if (event.slug === "trzn-niat-2027") return "/trzn-niat-2027-poster.png";
   return event.slug === POSTER_HACKATHON_DETAILS.id ? meetupCoverImage(event) : undefined;
 }
 

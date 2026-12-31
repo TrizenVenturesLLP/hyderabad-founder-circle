@@ -61,9 +61,9 @@ function CoordinatorCard({
         {people.map((person) => (
           <li
             key={person.name}
-            className="flex items-center justify-between gap-2 rounded px-1.5 py-1 transition-colors hover:bg-(--color-background-alt)"
+            className="flex flex-wrap items-center justify-between gap-2 rounded px-1.5 py-2 transition-colors hover:bg-(--color-background-alt)"
           >
-            <span className="min-w-0 truncate text-[12.5px] font-medium text-foreground">
+            <span className="min-w-0 break-words text-sm font-medium text-foreground">
               {person.name}
               {showDesignation && person.designation ? (
                 <span className="ml-1.5 text-[11px] font-normal text-(--color-text-muted)">
@@ -74,7 +74,8 @@ function CoordinatorCard({
             {person.phone ? (
               <a
                 href={`tel:${person.phone}`}
-                className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-(--brand-accent) transition-colors hover:bg-(--brand-accent-soft)"
+                aria-label={`Call ${person.name} at ${person.phone}`}
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded px-2 font-mono text-xs font-semibold text-(--brand-accent) transition-colors hover:bg-(--brand-accent-soft)"
               >
                 <Phone className="size-2.5" />
                 {person.phone}

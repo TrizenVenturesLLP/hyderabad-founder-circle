@@ -247,8 +247,6 @@ function RootComponent() {
   const isAuthShell =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/admin-login") ||
-    pathname === "/org-login" ||
-    pathname === "/host" ||
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/jury") ||
     pathname.startsWith("/hackathon/problems/") ||
@@ -288,14 +286,23 @@ function RootComponent() {
         Skip to content
       </a>
       <div className="flex min-h-dvh flex-col overflow-x-clip">
-        <SiteHeader communityDesign={communityDesign} checkoutDesign={isBookingPage} />
+        <SiteHeader
+          communityDesign={communityDesign}
+          checkoutDesign={isBookingPage}
+          hideHostCta={pathname === "/host" || pathname === "/org-login"}
+        />
         <main id="main-content" className="min-w-0 flex-1">
           <Outlet />
         </main>
         {!isBookingPage ? (
           <SiteFooter
             communityDesign={communityDesign}
-            showCommunityCta={pathname !== "/about" && pathname !== "/about/"}
+            showCommunityCta={
+              pathname !== "/about" &&
+              pathname !== "/about/" &&
+              pathname !== "/host" &&
+              pathname !== "/org-login"
+            }
           />
         ) : null}
       </div>
