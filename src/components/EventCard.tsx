@@ -56,7 +56,9 @@ export function EventCard({
   size?: "default" | "compact";
 }) {
   const compact = size === "compact";
-  const buttonSize = compact ? "min-h-9! text-[12.5px]!" : "min-h-10! text-[13px]!";
+  const buttonSize = compact
+    ? "min-h-9! text-[12.5px]! rounded-xl!"
+    : "min-h-10! text-[13px]! rounded-xl!";
   const confirmed = isMeetupDateConfirmed(meetup);
   const day = confirmed ? new Date(meetup.dateISO + "T12:00:00") : null;
   const endDay =
@@ -202,7 +204,7 @@ export function EventCard({
             className={cn(
               "btn-secondary group/details min-w-0 flex-1 justify-center gap-1.5 px-3!",
               buttonSize,
-              !open && "flex-none",
+              !open && !hackathon && "flex-none",
             )}
           >
             {open ? "Details" : "View event"}
@@ -230,6 +232,17 @@ export function EventCard({
                 ? "Book Tickets"
                 : "RSVP"}
             </RsvpButton>
+          ) : hackathon ? (
+            <button
+              type="button"
+              disabled
+              className={cn(
+                "btn-secondary min-w-0 flex-1 justify-center px-3! disabled:cursor-not-allowed disabled:opacity-70",
+                buttonSize,
+              )}
+            >
+              {isMeetupCompleted(meetup) ? "Completed" : "Coming Soon"}
+            </button>
           ) : null}
         </div>
 

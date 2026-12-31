@@ -127,7 +127,11 @@ function HackathonCard({ entry, featured = false }: { entry: HackathonEntry; fea
 
   return (
     <article
-      className={cn("hackathon-card", featured && "hackathon-card-featured")}
+      className={cn(
+        "hackathon-card",
+        featured && "hackathon-card-featured",
+        event.slug === "ai-hack-x-mrdu-2026" && "hackathon-card-mrdu",
+      )}
       aria-labelledby={`hackathon-title-${event.slug}`}
     >
       <Link
