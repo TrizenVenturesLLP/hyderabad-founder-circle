@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowUpRight, Ticket } from "lucide-react";
 import { isMeetupCompleted, type Meetup } from "@/lib/events";
 import { hackathonRegistrationHref } from "@/lib/hackathons";
 
 export function HackathonRegistrationAction({ event }: { event: Meetup }) {
+  const registrationPath = `/hackathon/register?event=${encodeURIComponent(event.slug)}`;
   const href = hackathonRegistrationHref(event);
   if (isMeetupCompleted(event) || !href) {
     return (
@@ -16,8 +18,8 @@ export function HackathonRegistrationAction({ event }: { event: Meetup }) {
     );
   }
   return href.startsWith("/") ? (
-    <Link to="/hackathon/register" className="hackathon-button is-primary btn-primary">
-      Register
+    <Link to={registrationPath} className="hackathon-button is-primary btn-primary">
+      <Ticket size={15} aria-hidden="true" /> Register <ArrowUpRight size={15} aria-hidden="true" />
     </Link>
   ) : (
     <a
@@ -26,7 +28,7 @@ export function HackathonRegistrationAction({ event }: { event: Meetup }) {
       rel="noopener noreferrer"
       className="hackathon-button is-primary btn-primary"
     >
-      Register
+      <Ticket size={15} aria-hidden="true" /> Register <ArrowUpRight size={15} aria-hidden="true" />
     </a>
   );
 }

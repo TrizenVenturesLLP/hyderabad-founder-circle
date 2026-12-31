@@ -682,6 +682,232 @@
   }
 }
 
+/* Hackathon registration layout */
+.niat-registration-page,
+.niat-registration-main {
+  background: var(--color-background);
+}
+.niat-registration-main > div > form {
+  margin-top: 1.5rem;
+}
+.niat-registration-main form > section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.niat-registration-main form > section + section {
+  margin-top: 1.75rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid #e5ded6;
+}
+.niat-registration-main form > section h2 {
+  font-size: 0.95rem;
+}
+.niat-registration-main input {
+  min-height: 2.75rem;
+  border-radius: 0.65rem;
+  background: var(--color-background);
+}
+.niat-registration-main form > section:first-child input {
+  border-color: color-mix(in oklab, var(--brand-accent) 35%, var(--color-border));
+  background: var(--brand-accent-soft);
+}
+.niat-registration-main button[type="submit"] {
+  min-height: 3rem;
+  border-radius: 0.7rem;
+  background: var(--brand-accent);
+}
+.niat-registration-main button[type="button"] {
+  border-radius: 0.65rem;
+}
+.niat-registration-main .border-dashed {
+  min-height: 2.75rem;
+  background: var(--brand-accent-soft);
+}
+.niat-registration-aside h2 {
+  letter-spacing: -0.035em;
+}
+
+/* Use the public landing-page visual language for hackathon auth screens. */
+.niat-registration-page {
+  --registration-ivory: #fffbf4;
+  --registration-ink: #121015;
+  --registration-purple: #6a0ce2;
+  --registration-lavender: #efe8ff;
+  background: var(--registration-ivory) !important;
+  color: var(--registration-ink);
+  gap: 24px;
+  padding: 0 clamp(24px, 5vw, 96px) 64px;
+  position: relative;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  align-items: start;
+}
+.niat-registration-page > aside,
+.niat-registration-page > main {
+  min-width: 0;
+}
+.hackathon-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: min(100%, 420px);
+  margin: 0 auto 28px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f3eaff;
+}
+.hackathon-auth-tabs-top {
+  grid-column: 1 / -1;
+  margin: 0;
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.niat-registration-page > aside {
+  grid-column: 1;
+  grid-row: 1;
+  padding-top: 24px;
+}
+.niat-registration-page > main {
+  grid-column: 2;
+  grid-row: 1;
+  padding-top: 190px;
+}
+.niat-registration-main > div > .hackathon-auth-tabs {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .niat-registration-page > aside,
+  .niat-registration-page > main {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+.hackathon-auth-tabs button {
+  min-height: 42px;
+  border-radius: 999px;
+  color: #655e6b;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.hackathon-auth-tabs button:hover {
+  color: var(--registration-purple);
+}
+.hackathon-auth-tabs button.is-active {
+  background: var(--registration-purple);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(106, 12, 226, 0.2);
+  border-radius: 999px !important;
+}
+.niat-registration-page aside {
+  min-height: 0;
+  background: var(--registration-ivory) !important;
+  color: var(--registration-ink) !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.niat-registration-page aside .text-white,
+.niat-registration-page aside .text-white\/85,
+.niat-registration-page aside .text-white\/70,
+.niat-registration-page aside .text-white\/60,
+.niat-registration-page aside .text-white\/55 {
+  color: var(--registration-ink) !important;
+}
+.niat-registration-page aside .text-indigo-200 {
+  color: var(--registration-purple) !important;
+}
+.niat-registration-page aside .border-white\/20,
+.niat-registration-page aside .border-white\/15 {
+  border-color: #e5ded6 !important;
+}
+.niat-registration-page aside .bg-white\/5,
+.niat-registration-page aside .bg-white\/10 {
+  background: white !important;
+}
+.niat-registration-page aside .bg-white\/10 {
+  color: var(--registration-purple) !important;
+}
+.niat-registration-page aside .rounded-md {
+  border-radius: 999px;
+}
+.niat-registration-page main {
+  background: var(--registration-ivory) !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 190px 0 0;
+  align-items: start;
+}
+.niat-registration-page main > div {
+  padding: clamp(24px, 4vw, 40px);
+  width: min(100%, 680px);
+  max-width: 680px;
+  margin-inline: 0;
+  border: 1px solid #e5ded6;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(48, 25, 70, 0.12);
+}
+.niat-registration-page h1,
+.niat-registration-page h2,
+.niat-registration-page h3 {
+  color: var(--registration-ink);
+  letter-spacing: -0.035em;
+}
+.niat-registration-page input {
+  border-radius: 12px;
+  border-color: #e5ded6;
+  background: #fffbf4;
+}
+.niat-registration-page button[type="submit"] {
+  border-radius: 999px;
+  background: var(--registration-purple);
+}
+.niat-registration-page .border-dashed {
+  border-radius: 999px;
+  background: var(--registration-lavender);
+  border-color: #cbb6e9;
+}
+.niat-registration-page .niat-registration-main form {
+  margin-top: 1.75rem;
+}
+.niat-registration-page .niat-registration-aside {
+  padding-inline: clamp(20px, 4vw, 64px);
+}
+.niat-registration-page .niat-registration-aside > div {
+  max-width: 560px;
+  margin-inline: auto;
+}
+@media (max-width: 1023px) {
+  .niat-registration-page {
+    width: min(calc(100% - 24px), 680px);
+    padding: 28px 0 44px;
+    gap: 12px;
+  }
+  .niat-registration-page aside {
+    border-right: 0;
+    border-bottom: 1px solid #e5ded6;
+  }
+  .niat-registration-page main > div {
+    padding: 1.25rem;
+  }
+}
+@media (max-width: 1023px) {
+  .niat-registration-main form > section {
+    padding: 1rem;
+  }
+}
+
 @layer utilities {
   .admin-shell .btn-primary,
   .admin-shell .btn-secondary {
@@ -720,6 +946,10 @@
   a[class*="inline-flex"][class*="rounded"]
 ):not([role="radio"], [role="switch"]) {
   border-radius: 0 !important;
+}
+
+.niat-registration-page .hackathon-auth-tabs button.is-active {
+  border-radius: 999px !important;
 }
 
 body:has(.checkout-page) {

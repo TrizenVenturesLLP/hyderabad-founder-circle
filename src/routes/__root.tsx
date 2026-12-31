@@ -250,9 +250,7 @@ function RootComponent() {
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/jury") ||
     pathname.startsWith("/hackathon/problems/") ||
-    pathname === "/hackathon/register" ||
-    pathname === "/hackathon/login" ||
-    pathname === "/hackathon/set-password";
+    pathname === "/hackathon/problems/";
   useEffect(() => {
     if (
       pathname.startsWith("/admin") ||

@@ -81,6 +81,8 @@ function HackathonRegistrationPage() {
   });
 
   const [details, setDetails] = useState(POSTER_HACKATHON_DETAILS);
+  const [isNiatRegistration, setIsNiatRegistration] = useState(false);
+  const [hackathonSlug, setHackathonSlug] = useState(POSTER_HACKATHON_DETAILS.id);
   const [teamName, setTeamName] = useState("");
 
   const [lead, setLead] = useState<TeamMember>({
@@ -109,13 +111,23 @@ function HackathonRegistrationPage() {
 
   useEffect(() => {
     setDetails(getHackathonDetails());
+    const search = new URLSearchParams(window.location.search);
+    const requestedEventSlug = search.get("event")?.trim().toLowerCase();
     const existingProfile = getHackathonStudentProfile();
-    if (existingProfile) {
+    // An explicit event always gets its own registration flow. Do not let a
+    // profile from another hackathon silently switch this page to Login.
+    if (existingProfile && !requestedEventSlug && search.get("mode") !== "login") {
       setLogin({ email: existingProfile.email ?? "", password: "" });
       setStep("login");
     }
 
-    const search = new URLSearchParams(window.location.search);
+    const eventSlug =
+      requestedEventSlug ||
+      window.localStorage.getItem("trizen_hackathon_active_slug") ||
+      POSTER_HACKATHON_DETAILS.id;
+    window.localStorage.setItem("trizen_hackathon_active_slug", eventSlug);
+    setHackathonSlug(eventSlug);
+    setIsNiatRegistration(eventSlug === "trzn-niat-2027");
     const invitedEmail = search.get("email")?.trim().toLowerCase();
     if (search.get("mode") === "login" && invitedEmail) {
       setStep("login");
@@ -152,7 +164,7 @@ function HackathonRegistrationPage() {
 
     setIsSendingLink(true);
     try {
-      const response = await requestHackathonPasswordLink(email);
+      const response = await requestHackathonPasswordLink(email, hackathonSlug);
       setLinkStatus({ tone: "success", text: response.message });
     } catch (linkError) {
       setLinkStatus({
@@ -283,6 +295,7 @@ function HackathonRegistrationPage() {
       ];
 
       const response = await registerHackathonStudent({
+        hackathonSlug,
         team_name: teamName.trim(),
         lead_name: profile.name,
         email: profile.email,
@@ -324,15 +337,23 @@ function HackathonRegistrationPage() {
 
     try {
       const response = await loginHackathonStudent({
+        hackathonSlug,
         email: login.email.trim().toLowerCase(),
         password: login.password,
       });
+      if (response.hackathonSlug) {
+        window.localStorage.setItem("trizen_hackathon_active_slug", response.hackathonSlug);
+      }
       saveHackathonStudentProfile({
         name: response.profile?.name || "Participant",
         email: response.profile?.email || login.email.trim().toLowerCase(),
         mobile: response.profile?.phone || "",
       });
       saveHackathonStudentToken(response.token);
+      window.localStorage.setItem(
+        "trizen_hackathon_session_slug",
+        response.hackathonSlug ?? hackathonSlug,
+      );
 
       void navigate({ to: "/dashboard", replace: true });
     } catch (loginError) {
@@ -347,29 +368,66 @@ function HackathonRegistrationPage() {
     }
   }
 
+  const registrationDetails = isNiatRegistration
+    ? {
+        title: "TRZN NIAT 2027",
+        tagline: "From AI Users to AI Builders",
+        duration: "2 DAY HACKATHON",
+        date: "6 & 7 JANUARY 2027",
+        venue: "Venue to be announced",
+        teamSize: "Up to 4 members",
+        prize: "₹20,000",
+      }
+    : {
+        title: `${details.title} 2026`,
+        tagline: details.tagline,
+        duration: details.durationBadge,
+        date: details.venue.dateLabel,
+        venue: details.venue.name,
+        teamSize: details.venue.teamSize,
+        prize: details.prizePool,
+      };
   const facts = [
-    { label: "Dates", value: details.venue.dateLabel, Icon: CalendarDays },
-    { label: "Venue", value: details.venue.name, Icon: MapPin },
-    { label: "Team size", value: details.venue.teamSize, Icon: Users },
-    { label: "Prize pool", value: details.prizePool, Icon: Trophy },
+    { label: "Dates", value: registrationDetails.date, Icon: CalendarDays },
+    { label: "Venue", value: registrationDetails.venue, Icon: MapPin },
+    { label: "Team size", value: registrationDetails.teamSize, Icon: Users },
+    { label: "Prize pool", value: registrationDetails.prize, Icon: Trophy },
   ];
   const helpContact = details.coordinators.find(
     (person) => person.type === "student" && person.phone,
   );
 
   return (
-    <div className="min-h-dvh bg-background lg:grid lg:h-dvh lg:grid-cols-2 lg:overflow-hidden">
-      <aside className="relative overflow-hidden bg-(--brand-primary) text-white lg:h-dvh">
-        <div
-          className="pointer-events-none absolute inset-0"
-          aria-hidden
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 100% 0%, color-mix(in oklab, var(--brand-accent) 35%, transparent) 0%, transparent 60%)",
+    <div className="niat-registration-page min-h-[calc(100dvh-72px)] bg-background lg:grid lg:grid-cols-2">
+      <nav
+        className="hackathon-auth-tabs hackathon-auth-tabs-top"
+        aria-label="Hackathon account pages"
+      >
+        <button
+          type="button"
+          className={step === "register" ? "is-active" : ""}
+          onClick={() => {
+            setError("");
+            setSuccessMessage("");
+            setStep("register");
           }}
-        />
-
-        <div className="relative flex h-full flex-col px-5 py-5 sm:px-8 lg:px-10 lg:py-8">
+        >
+          Register your team
+        </button>
+        <button
+          type="button"
+          className={step === "login" ? "is-active" : ""}
+          onClick={() => {
+            setError("");
+            setSuccessMessage("");
+            setStep("login");
+          }}
+        >
+          Log in
+        </button>
+      </nav>
+      <aside className="relative bg-background text-foreground lg:h-dvh">
+        <div className="niat-registration-aside relative flex min-h-[620px] flex-col px-5 py-5 sm:px-8 lg:px-12 lg:py-8">
           <Link
             to="/hackathon"
             className="inline-flex h-9 w-fit items-center gap-1.5 rounded-md border border-white/20 bg-white/5 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/10"
@@ -378,18 +436,20 @@ function HackathonRegistrationPage() {
             Back to Hackathon
           </Link>
 
-          <div className="mt-6 lg:mt-auto">
+          <div className="mt-12 lg:mt-24">
             <span className="inline-flex rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider">
-              {details.durationBadge}
+              {registrationDetails.duration}
             </span>
             <h2 className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-3xl">
-              {details.title} 2026
+              {registrationDetails.title}
             </h2>
             <p className="mt-1 text-[13px] font-semibold uppercase tracking-wider text-indigo-200">
-              {details.tagline}
+              {registrationDetails.tagline}
             </p>
             <p className="mt-2 text-[12.5px] leading-5 text-white/70">
-              {details.department} · {details.school}
+              {isNiatRegistration
+                ? "AI & Emerging Technology Hackathon · NxtWave – NIAT"
+                : `${details.department} · ${details.school}`}
             </p>
           </div>
 
@@ -407,7 +467,7 @@ function HackathonRegistrationPage() {
             ))}
           </dl>
 
-          <div className="mt-6 hidden border-t border-white/15 pt-5 lg:block">
+          <div className="niat-registration-steps mt-6 hidden border-t border-white/15 pt-5 lg:block">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-white/55">
               How it works
             </p>
@@ -437,8 +497,32 @@ function HackathonRegistrationPage() {
         </div>
       </aside>
 
-      <main className="flex justify-center px-4 py-6 sm:px-8 lg:h-dvh lg:overflow-y-auto lg:py-8">
-        <div className={`my-auto w-full ${step === "register" ? "max-w-md" : "max-w-[340px]"}`}>
+      <main className="niat-registration-main flex justify-center px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
+        <div className={`my-auto w-full ${step === "register" ? "max-w-xl" : "max-w-[380px]"}`}>
+          <nav className="hackathon-auth-tabs" aria-label="Hackathon account pages">
+            <button
+              type="button"
+              className={step === "register" ? "is-active" : ""}
+              onClick={() => {
+                setError("");
+                setSuccessMessage("");
+                setStep("register");
+              }}
+            >
+              Register your team
+            </button>
+            <button
+              type="button"
+              className={step === "login" ? "is-active" : ""}
+              onClick={() => {
+                setError("");
+                setSuccessMessage("");
+                setStep("login");
+              }}
+            >
+              Log in
+            </button>
+          </nav>
           <p className="text-[10.5px] font-semibold uppercase tracking-wider text-primary">
             {stepCopy[step].eyebrow}
           </p>

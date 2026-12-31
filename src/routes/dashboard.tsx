@@ -30,6 +30,9 @@ import {
 } from "@/lib/hackathon-storage";
 import {
   getHackathonUserDetails,
+  getParticipantProblemStatements,
+  confirmHackathonProblem,
+  HackathonApiError,
   getHackathonReleaseTimer as getServerReleaseTimer,
   getHackathonProblemStatements,
   type HackathonProblemProposal,
@@ -48,6 +51,8 @@ import { tabIndicatorClass, useTabIndicator } from "@/components/admin/useTabInd
 import { StudentShell } from "@/components/student/StudentShell";
 import { ProblemProposalCard } from "@/components/student/ProblemProposalCard";
 import { AppSelect } from "@/components/AppSelect";
+import { ProjectSubmissionDialog } from "@/components/student/ProjectSubmissionDialog";
+import { getMeetupBySlug, meetupDateLabel } from "@/lib/events";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ name: "robots", content: "noindex,nofollow" }] }),
@@ -86,6 +91,20 @@ function uniqueOptions(values: string[]) {
 }
 
 function DashboardPage() {
+  const [slug, setSlug] = useState<string | null>(null);
+  useEffect(() => {
+    setSlug(
+      localStorage.getItem("trizen_hackathon_session_slug") ??
+        localStorage.getItem("trizen_hackathon_active_slug") ??
+        "ai-hack-x-mrdu-2026",
+    );
+  }, []);
+  if (!slug) return <p className="p-8">Loading your dashboard…</p>;
+  return <EventDashboard slug={slug} />;
+}
+
+function EventDashboard({ slug }: { slug: string }) {
+  const isNiat = slug === "trzn-niat-2027";
   const navigate = useNavigate();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -93,8 +112,73 @@ function DashboardPage() {
 
   const [releaseAt, setReleaseAt] = useState<string | null>(null);
   const [now, setNow] = useState<number | null>(null);
-  const [details] = useState<HackathonDetails>(getHackathonDetails());
-  const [statements, setStatements] = useState<ProblemStatement[]>([]);
+  const [details, setDetails] = useState<HackathonDetails>(() => {
+    const legacy = getHackathonDetails();
+    return isNiat
+      ? {
+          ...legacy,
+          title: "TRZN NIAT 2027",
+          domains: [],
+          prizePool: "₹20,000",
+          durationBadge: "Two days · 9 AM–5 PM",
+          venue: {
+            ...legacy.venue,
+            name: "Venue to be announced",
+            area: "Hyderabad",
+            dateLabel: "6–7 January 2027",
+          },
+        }
+      : legacy;
+  });
+  useEffect(() => {
+    if (!isNiat) return;
+    void getMeetupBySlug(slug).then((event) => {
+      if (!event) return;
+      setDetails((current) => ({
+        ...current,
+        title: event.title,
+        durationBadge: event.time,
+        prizePool: event.hackathonContent
+          ? `₹${event.hackathonContent.prizePoolInr.toLocaleString("en-IN")}`
+          : current.prizePool,
+        venue: {
+          ...current.venue,
+          name: event.venue,
+          area: event.city,
+          dateLabel: meetupDateLabel(event),
+        },
+      }));
+    });
+  }, [isNiat, slug]);
+  const [statements, setStatements] = useState<(ProblemStatement & { full?: boolean })[]>([]);
+  const [niatReleased, setNiatReleased] = useState(false);
+  const [statementError, setStatementError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [submissionOpen, setSubmissionOpen] = useState(false);
+  useEffect(() => {
+    if (!isNiat) return;
+    let cancelled = false;
+    async function loadStatements() {
+      try {
+        const result = await getParticipantProblemStatements();
+        if (cancelled) return;
+        setNiatReleased(result.released);
+        setStatements(result.statements);
+        setStatementError("");
+      } catch (error) {
+        if (!cancelled)
+          setStatementError(
+            error instanceof Error ? error.message : "Could not load problem statements.",
+          );
+      }
+    }
+    void loadStatements();
+    const interval = window.setInterval(loadStatements, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [isNiat]);
   const [selectedDomainId, setSelectedDomainId] = useState<string>("ui-ux");
   const trackTabs = useTabIndicator("dashboard-tracks", selectedDomainId);
   const [statementQuery, setStatementQuery] = useState("");
@@ -125,6 +209,7 @@ function DashboardPage() {
       getHackathonUserDetails({
         email: profile.email,
         phone: profile.mobile,
+        hackathonSlug: slug,
       })
         .then((res) => {
           setRoundResult(res.roundResult ?? null);
@@ -140,9 +225,10 @@ function DashboardPage() {
         })
         .catch(console.error);
     }
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
+    if (isNiat) return;
     let mounted = true;
 
     async function loadReleaseTimer() {
@@ -168,9 +254,10 @@ function DashboardPage() {
       mounted = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [isNiat]);
 
   useEffect(() => {
+    if (isNiat) return;
     async function loadProblemStatements() {
       try {
         const data = await getHackathonProblemStatements();
@@ -181,7 +268,7 @@ function DashboardPage() {
     }
 
     void loadProblemStatements();
-  }, []);
+  }, [isNiat]);
 
   useEffect(() => {
     const confirmedStatement = statements.find(
@@ -297,6 +384,34 @@ function DashboardPage() {
     !!backendUser && backendUser.email?.toLowerCase() === localProfile?.email?.toLowerCase();
   const leadName = backendUser?.lead_name || "your Team Lead";
   const roleLabel = isLead ? "Team Lead" : "Team Member";
+  async function confirmNiatStatement(id: string) {
+    if (!isLead || !localProfile || backendUser?.problem_statement_id || confirming) return;
+    if (!window.confirm("Confirm this problem statement for your team? You can only select one."))
+      return;
+    setConfirming(true);
+    setStatementError("");
+    try {
+      const { user } = await confirmHackathonProblem({
+        email: localProfile.email,
+        phone: localProfile.mobile,
+        problem_statement_id: id,
+      });
+      if (user) setBackendUser(user);
+    } catch (error) {
+      if (error instanceof HackathonApiError && error.code === "STATEMENT_FULL") {
+        setStatements((current) =>
+          current.map((statement) =>
+            statement.id === id ? { ...statement, full: true } : statement,
+          ),
+        );
+      }
+      setStatementError(
+        error instanceof Error ? error.message : "Could not confirm the statement.",
+      );
+    } finally {
+      setConfirming(false);
+    }
+  }
   const memberCount = backendUser?.members?.length || 1;
   const submittedAt = backendUser?.submission?.submitted_at;
 
@@ -344,8 +459,18 @@ function DashboardPage() {
     },
     {
       label: "Countdown",
-      value: isReleased ? "Released" : countdown,
-      hint: isReleased ? "Problem statements are open" : "Until statements release",
+      value: isNiat
+        ? niatReleased
+          ? "Released"
+          : "Coming soon"
+        : isReleased
+          ? "Released"
+          : countdown,
+      hint: isNiat
+        ? "Problem statements"
+        : isReleased
+          ? "Problem statements are open"
+          : "Until statements release",
       Icon: Clock3,
       mono: !isReleased,
     },
@@ -373,7 +498,8 @@ function DashboardPage() {
           <section className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
-                {details.title} 2026
+                {details.title}
+                {isNiat ? "" : " 2026"}
               </p>
               <h1 className="mt-1 font-display text-xl font-bold tracking-tight sm:text-2xl">
                 Welcome, {firstName}
@@ -476,335 +602,418 @@ function DashboardPage() {
           </section>
 
           <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
-            <div className="min-w-0 space-y-5">
-              {confirmedStatement && backendUser && (
-                <div className={`${cardClass} flex flex-wrap items-center gap-3 p-4 sm:p-5`}>
-                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-(--brand-accent-soft) text-(--brand-accent)">
-                    <Upload className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
-                      Final submission
-                    </p>
-                    <p className="mt-0.5 text-[13px] text-(--color-text-secondary)">
-                      {submittedAt
-                        ? `${isLead ? "You" : leadName} submitted your team's project.`
-                        : isLead
-                          ? "Submit your project from your problem statement page."
-                          : `${leadName} submits the project for your team.`}
-                    </p>
-                  </div>
-                  {isLead && !submittedAt ? (
-                    <Link
-                      to="/hackathon/problems/$problemId"
-                      params={{ problemId: confirmedStatement.id }}
-                      className="inline-flex h-9 items-center justify-center gap-1.5 bg-(--brand-primary) px-3 text-[12.5px] font-semibold text-white transition hover:bg-(--brand-primary-hover) max-sm:flex-1 sm:h-8"
-                    >
-                      Go to submit
-                      <ArrowRight className="size-3.5" />
-                    </Link>
-                  ) : null}
-                  <span
-                    className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] font-semibold ${submittedAt ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-(--color-border) bg-(--color-background-alt) text-(--color-text-secondary)"}`}
-                  >
-                    {submittedAt ? (
-                      <CheckCircle2 className="size-3.5" />
-                    ) : (
-                      <Clock3 className="size-3.5" />
-                    )}
-                    {submittedAt ? "Submitted" : "Not submitted"}
-                  </span>
-                </div>
-              )}
-
-              <div id="challenge-selection" className={`${cardClass} p-4 sm:p-5`}>
-                {!isReleased ? (
-                  <div className="flex min-h-48 flex-col items-center justify-center text-center">
-                    <span className="grid size-11 place-items-center rounded-full bg-(--brand-accent-soft) text-(--brand-accent)">
-                      <LockKeyhole className="size-5" />
-                    </span>
-                    <p className="mt-3 text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
-                      Problem statements locked
-                    </p>
-                    <h2 className="mt-1 text-base font-bold sm:text-lg">
-                      Challenges will be released soon
-                    </h2>
-                    <p className="mt-1 max-w-sm text-[12.5px] text-(--color-text-secondary)">
-                      They appear here when the countdown reaches zero.
-                    </p>
-                  </div>
-                ) : confirmedStatementId ? (
-                  <div className="border border-(--brand-accent)/40 bg-(--brand-accent-soft) p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
-                        <CheckCircle2 className="size-3.5" /> Your team&apos;s problem statement
-                      </span>
-                      {confirmedStatement ? (
-                        <span className="border border-(--color-border) bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-(--color-text-secondary)">
-                          {confirmedStatement.difficulty}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-2 font-mono text-[11.5px] font-bold text-(--brand-accent)">
-                      {confirmedStatementId}
-                    </p>
-                    {confirmedStatement ? (
-                      <>
-                        <h3 className="mt-0.5 text-base font-bold">{confirmedStatement.title}</h3>
-                        {confirmedStatement.industry || confirmedStatement.platform ? (
-                          <p className="mt-0.5 text-[11.5px] text-(--color-text-secondary)">
-                            {[confirmedStatement.industry, confirmedStatement.platform]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        ) : null}
-                        <p className="mt-1.5 line-clamp-3 text-[12.5px] leading-5 text-(--color-text-secondary)">
-                          {confirmedStatement.description}
-                        </p>
-                        <Link
-                          to="/hackathon/problems/$problemId"
-                          params={{ problemId: confirmedStatement.id }}
-                          className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-(--brand-accent) hover:underline"
-                        >
-                          View full details <ArrowRight className="size-3.5" />
-                        </Link>
-                      </>
-                    ) : null}
-                    <p className="mt-3 flex items-center gap-1.5 border-t border-(--brand-accent)/20 pt-3 text-[11.5px] text-(--color-text-secondary)">
-                      <LockKeyhole className="size-3.5 shrink-0" />
-                      Confirmed by {isLead ? "you" : leadName}. A team can confirm only one problem
-                      statement, so this can&apos;t be changed.
-                    </p>
-                  </div>
-                ) : !backendUser ? (
-                  <p className="py-10 text-center text-[12.5px] text-(--color-text-secondary)">
-                    Loading your team…
+            {isNiat ? (
+              <div className={`${cardClass} p-5`}>
+                <h2 className="font-semibold">Problem statements</h2>
+                {statementError && (
+                  <p role="alert" className="mt-2 text-sm text-destructive">
+                    {statementError}
                   </p>
-                ) : !isLead ? (
-                  <div className="flex min-h-48 flex-col items-center justify-center text-center">
-                    <span className="grid size-11 place-items-center rounded-full bg-(--brand-accent-soft) text-(--brand-accent)">
-                      <Clock3 className="size-5" />
-                    </span>
-                    <p className="mt-3 text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
-                      Waiting for your Team Lead
-                    </p>
-                    <h2 className="mt-1 text-base font-bold sm:text-lg">
-                      No problem statement confirmed yet
-                    </h2>
-                    <p className="mt-1 max-w-sm text-[12.5px] text-(--color-text-secondary)">
-                      {leadName} selects and confirms your team&apos;s problem statement. It will
-                      appear here once it&apos;s confirmed.
-                    </p>
-                    <div className="w-full max-w-xl text-left">{proposalCard}</div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
-                          Problem statements
-                        </p>
-                        <h2 className="mt-1 text-base font-bold sm:text-lg">
-                          Choose your challenge
-                        </h2>
-                      </div>
-                      <span className="border border-(--color-border) bg-(--color-background-alt) px-2 py-0.5 text-[11px] font-semibold text-(--color-text-secondary)">
-                        {availableStatementCount} available
-                      </span>
-                    </div>
-                    <p className="mt-2 flex items-start gap-1.5 border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-5 text-amber-800">
-                      <LockKeyhole className="mt-0.5 size-3.5 shrink-0" />
-                      Your team can confirm only one problem statement, and it can&apos;t be changed
-                      afterwards. Review it carefully before confirming.
-                    </p>
-                    {proposalCard}
-
-                    <div
-                      ref={trackTabs.containerRef}
-                      role="tablist"
-                      aria-label="Competition tracks"
-                      className="relative mt-4 flex gap-5 overflow-x-auto border-b border-(--color-border) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                )}
+                {!niatReleased && !statementError && (
+                  <p className="mt-2 text-sm">Problem statements will appear when released.</p>
+                )}
+                {niatReleased && statements.length === 0 && (
+                  <p className="mt-2 text-sm">No statements are available yet.</p>
+                )}
+                {niatReleased &&
+                  statements.map((statement) => (
+                    <article
+                      key={statement.id}
+                      className="mt-4 rounded-lg border border-border p-4"
                     >
-                      {details.domains.map((domain) => {
-                        const active = selectedDomainId === domain.id;
-                        return (
-                          <button
-                            key={domain.id}
-                            type="button"
-                            role="tab"
-                            data-tab-key={domain.id}
-                            aria-selected={active}
-                            onClick={() => selectTrack(domain.id)}
-                            className={`shrink-0 px-0.5 pt-1 pb-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--brand-accent) ${active ? "text-(--brand-accent)" : "text-(--color-text-secondary) hover:text-foreground"}`}
-                          >
-                            {domain.shortName}
-                          </button>
-                        );
-                      })}
-                      <span
-                        aria-hidden
-                        className={tabIndicatorClass}
-                        style={trackTabs.indicatorStyle}
-                      />
-                    </div>
-
-                    {activeDomain && (
-                      <p className="mt-3 text-[12.5px] leading-5 text-(--color-text-secondary)">
-                        {activeDomain.description}
-                      </p>
-                    )}
-
-                    {domainStatements.length > 0 ? (
-                      <div className="mt-3 border border-(--color-border) bg-(--color-background-alt) p-2.5">
-                        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*:last-child:nth-child(even)]:col-span-2">
-                          <label className="relative col-span-2 sm:min-w-48 sm:flex-1">
-                            <span className="sr-only">Search problem statements</span>
-                            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-(--color-text-muted)" />
-                            <input
-                              type="search"
-                              value={statementQuery}
-                              onChange={(event) => setStatementQuery(event.target.value)}
-                              placeholder="Search title, ID or keyword"
-                              className="h-9 w-full border border-(--color-border) bg-white pr-3 pl-8 text-[13px] outline-none transition placeholder:text-(--color-text-muted) hover:border-(--brand-accent)/50 focus:border-(--brand-accent)"
-                            />
-                          </label>
-                          {filterOptions.industries.length > 0 ? (
-                            <AppSelect
-                              value={industryFilter}
-                              onValueChange={setIndustryFilter}
-                              ariaLabel="Filter by industry"
-                              size="sm"
-                              className="w-full rounded-none sm:w-44"
-                              contentClassName="rounded-none"
-                              options={[
-                                { value: ALL, label: "All industries" },
-                                ...filterOptions.industries.map((value) => ({
-                                  value,
-                                  label: value,
-                                })),
-                              ]}
-                            />
-                          ) : null}
-                          {filterOptions.platforms.length > 0 ? (
-                            <AppSelect
-                              value={platformFilter}
-                              onValueChange={setPlatformFilter}
-                              ariaLabel="Filter by platform or tech"
-                              size="sm"
-                              className="w-full rounded-none sm:w-44"
-                              contentClassName="rounded-none"
-                              options={[
-                                { value: ALL, label: "All platforms / tech" },
-                                ...filterOptions.platforms.map((value) => ({
-                                  value,
-                                  label: value,
-                                })),
-                              ]}
-                            />
-                          ) : null}
-                          {filterOptions.difficulties.length > 1 ? (
-                            <AppSelect
-                              value={difficultyFilter}
-                              onValueChange={setDifficultyFilter}
-                              ariaLabel="Filter by difficulty"
-                              size="sm"
-                              className="w-full rounded-none sm:w-36"
-                              contentClassName="rounded-none"
-                              options={[
-                                { value: ALL, label: "All levels" },
-                                ...filterOptions.difficulties.map((value) => ({
-                                  value,
-                                  label: value,
-                                })),
-                              ]}
-                            />
-                          ) : null}
+                      <h3 className="font-semibold">{statement.title}</h3>
+                      <p className="mt-2 whitespace-pre-wrap text-sm">{statement.description}</p>
+                      {statement.deliverables?.length > 0 && (
+                        <ul className="mt-2 list-disc pl-5 text-sm">
+                          {statement.deliverables.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {backendUser?.problem_statement_id === statement.id ? (
+                        <div className="mt-3 space-y-2">
+                          <p className="text-sm font-semibold">Selected by your team</p>
+                          {submittedAt ? (
+                            <p className="text-sm font-semibold text-emerald-700">
+                              Project submitted
+                            </p>
+                          ) : (
+                            isLead &&
+                            localProfile && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn-primary"
+                                  onClick={() => setSubmissionOpen(true)}
+                                >
+                                  Submit project
+                                </button>
+                                <ProjectSubmissionDialog
+                                  open={submissionOpen}
+                                  onOpenChange={setSubmissionOpen}
+                                  email={localProfile.email}
+                                  phone={localProfile.mobile}
+                                  statementId={statement.id}
+                                  useParticipantSession
+                                  onSubmitted={(user) => {
+                                    if (user) setBackendUser(user);
+                                  }}
+                                />
+                              </>
+                            )
+                          )}
                         </div>
-                        <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-(--color-text-secondary)">
-                          <span aria-live="polite">
-                            Showing {filteredStatements.length} of {domainStatements.length}
+                      ) : statement.full ? (
+                        <p className="mt-3 text-sm font-semibold text-muted-foreground">
+                          Already claimed by 3 teams
+                        </p>
+                      ) : (
+                        isLead &&
+                        !backendUser?.problem_statement_id && (
+                          <button
+                            type="button"
+                            className="btn-primary mt-3"
+                            disabled={confirming}
+                            onClick={() => void confirmNiatStatement(statement.id)}
+                          >
+                            Select statement
+                          </button>
+                        )
+                      )}
+                    </article>
+                  ))}
+              </div>
+            ) : (
+              <div className="min-w-0 space-y-5">
+                {confirmedStatement && backendUser && (
+                  <div className={`${cardClass} flex flex-wrap items-center gap-3 p-4 sm:p-5`}>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-(--brand-accent-soft) text-(--brand-accent)">
+                      <Upload className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
+                        Final submission
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-(--color-text-secondary)">
+                        {submittedAt
+                          ? `${isLead ? "You" : leadName} submitted your team's project.`
+                          : isLead
+                            ? "Submit your project from your problem statement page."
+                            : `${leadName} submits the project for your team.`}
+                      </p>
+                    </div>
+                    {isLead && !submittedAt ? (
+                      <Link
+                        to="/hackathon/problems/$problemId"
+                        params={{ problemId: confirmedStatement.id }}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 bg-(--brand-primary) px-3 text-[12.5px] font-semibold text-white transition hover:bg-(--brand-primary-hover) max-sm:flex-1 sm:h-8"
+                      >
+                        Go to submit
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    ) : null}
+                    <span
+                      className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] font-semibold ${submittedAt ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-(--color-border) bg-(--color-background-alt) text-(--color-text-secondary)"}`}
+                    >
+                      {submittedAt ? (
+                        <CheckCircle2 className="size-3.5" />
+                      ) : (
+                        <Clock3 className="size-3.5" />
+                      )}
+                      {submittedAt ? "Submitted" : "Not submitted"}
+                    </span>
+                  </div>
+                )}
+
+                <div id="challenge-selection" className={`${cardClass} p-4 sm:p-5`}>
+                  {!isReleased ? (
+                    <div className="flex min-h-48 flex-col items-center justify-center text-center">
+                      <span className="grid size-11 place-items-center rounded-full bg-(--brand-accent-soft) text-(--brand-accent)">
+                        <LockKeyhole className="size-5" />
+                      </span>
+                      <p className="mt-3 text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
+                        Problem statements locked
+                      </p>
+                      <h2 className="mt-1 text-base font-bold sm:text-lg">
+                        Challenges will be released soon
+                      </h2>
+                      <p className="mt-1 max-w-sm text-[12.5px] text-(--color-text-secondary)">
+                        They appear here when the countdown reaches zero.
+                      </p>
+                    </div>
+                  ) : confirmedStatementId ? (
+                    <div className="border border-(--brand-accent)/40 bg-(--brand-accent-soft) p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
+                          <CheckCircle2 className="size-3.5" /> Your team&apos;s problem statement
+                        </span>
+                        {confirmedStatement ? (
+                          <span className="border border-(--color-border) bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-(--color-text-secondary)">
+                            {confirmedStatement.difficulty}
                           </span>
-                          {hasActiveFilters ? (
+                        ) : null}
+                      </div>
+                      <p className="mt-2 font-mono text-[11.5px] font-bold text-(--brand-accent)">
+                        {confirmedStatementId}
+                      </p>
+                      {confirmedStatement ? (
+                        <>
+                          <h3 className="mt-0.5 text-base font-bold">{confirmedStatement.title}</h3>
+                          {confirmedStatement.industry || confirmedStatement.platform ? (
+                            <p className="mt-0.5 text-[11.5px] text-(--color-text-secondary)">
+                              {[confirmedStatement.industry, confirmedStatement.platform]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          ) : null}
+                          <p className="mt-1.5 line-clamp-3 text-[12.5px] leading-5 text-(--color-text-secondary)">
+                            {confirmedStatement.description}
+                          </p>
+                          <Link
+                            to="/hackathon/problems/$problemId"
+                            params={{ problemId: confirmedStatement.id }}
+                            className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-(--brand-accent) hover:underline"
+                          >
+                            View full details <ArrowRight className="size-3.5" />
+                          </Link>
+                        </>
+                      ) : null}
+                      <p className="mt-3 flex items-center gap-1.5 border-t border-(--brand-accent)/20 pt-3 text-[11.5px] text-(--color-text-secondary)">
+                        <LockKeyhole className="size-3.5 shrink-0" />
+                        Confirmed by {isLead ? "you" : leadName}. A team can confirm only one
+                        problem statement, so this can&apos;t be changed.
+                      </p>
+                    </div>
+                  ) : !backendUser ? (
+                    <p className="py-10 text-center text-[12.5px] text-(--color-text-secondary)">
+                      Loading your team…
+                    </p>
+                  ) : !isLead ? (
+                    <div className="flex min-h-48 flex-col items-center justify-center text-center">
+                      <span className="grid size-11 place-items-center rounded-full bg-(--brand-accent-soft) text-(--brand-accent)">
+                        <Clock3 className="size-5" />
+                      </span>
+                      <p className="mt-3 text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
+                        Waiting for your Team Lead
+                      </p>
+                      <h2 className="mt-1 text-base font-bold sm:text-lg">
+                        No problem statement confirmed yet
+                      </h2>
+                      <p className="mt-1 max-w-sm text-[12.5px] text-(--color-text-secondary)">
+                        {leadName} selects and confirms your team&apos;s problem statement. It will
+                        appear here once it&apos;s confirmed.
+                      </p>
+                      <div className="w-full max-w-xl text-left">{proposalCard}</div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
+                            Problem statements
+                          </p>
+                          <h2 className="mt-1 text-base font-bold sm:text-lg">
+                            Choose your challenge
+                          </h2>
+                        </div>
+                        <span className="border border-(--color-border) bg-(--color-background-alt) px-2 py-0.5 text-[11px] font-semibold text-(--color-text-secondary)">
+                          {availableStatementCount} available
+                        </span>
+                      </div>
+                      <p className="mt-2 flex items-start gap-1.5 border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-5 text-amber-800">
+                        <LockKeyhole className="mt-0.5 size-3.5 shrink-0" />
+                        Your team can confirm only one problem statement, and it can&apos;t be
+                        changed afterwards. Review it carefully before confirming.
+                      </p>
+                      {proposalCard}
+
+                      <div
+                        ref={trackTabs.containerRef}
+                        role="tablist"
+                        aria-label="Competition tracks"
+                        className="relative mt-4 flex gap-5 overflow-x-auto border-b border-(--color-border) [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      >
+                        {details.domains.map((domain) => {
+                          const active = selectedDomainId === domain.id;
+                          return (
+                            <button
+                              key={domain.id}
+                              type="button"
+                              role="tab"
+                              data-tab-key={domain.id}
+                              aria-selected={active}
+                              onClick={() => selectTrack(domain.id)}
+                              className={`shrink-0 px-0.5 pt-1 pb-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--brand-accent) ${active ? "text-(--brand-accent)" : "text-(--color-text-secondary) hover:text-foreground"}`}
+                            >
+                              {domain.shortName}
+                            </button>
+                          );
+                        })}
+                        <span
+                          aria-hidden
+                          className={tabIndicatorClass}
+                          style={trackTabs.indicatorStyle}
+                        />
+                      </div>
+
+                      {activeDomain && (
+                        <p className="mt-3 text-[12.5px] leading-5 text-(--color-text-secondary)">
+                          {activeDomain.description}
+                        </p>
+                      )}
+
+                      {domainStatements.length > 0 ? (
+                        <div className="mt-3 border border-(--color-border) bg-(--color-background-alt) p-2.5">
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*:last-child:nth-child(even)]:col-span-2">
+                            <label className="relative col-span-2 sm:min-w-48 sm:flex-1">
+                              <span className="sr-only">Search problem statements</span>
+                              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-(--color-text-muted)" />
+                              <input
+                                type="search"
+                                value={statementQuery}
+                                onChange={(event) => setStatementQuery(event.target.value)}
+                                placeholder="Search title, ID or keyword"
+                                className="h-9 w-full border border-(--color-border) bg-white pr-3 pl-8 text-[13px] outline-none transition placeholder:text-(--color-text-muted) hover:border-(--brand-accent)/50 focus:border-(--brand-accent)"
+                              />
+                            </label>
+                            {filterOptions.industries.length > 0 ? (
+                              <AppSelect
+                                value={industryFilter}
+                                onValueChange={setIndustryFilter}
+                                ariaLabel="Filter by industry"
+                                size="sm"
+                                className="w-full rounded-none sm:w-44"
+                                contentClassName="rounded-none"
+                                options={[
+                                  { value: ALL, label: "All industries" },
+                                  ...filterOptions.industries.map((value) => ({
+                                    value,
+                                    label: value,
+                                  })),
+                                ]}
+                              />
+                            ) : null}
+                            {filterOptions.platforms.length > 0 ? (
+                              <AppSelect
+                                value={platformFilter}
+                                onValueChange={setPlatformFilter}
+                                ariaLabel="Filter by platform or tech"
+                                size="sm"
+                                className="w-full rounded-none sm:w-44"
+                                contentClassName="rounded-none"
+                                options={[
+                                  { value: ALL, label: "All platforms / tech" },
+                                  ...filterOptions.platforms.map((value) => ({
+                                    value,
+                                    label: value,
+                                  })),
+                                ]}
+                              />
+                            ) : null}
+                            {filterOptions.difficulties.length > 1 ? (
+                              <AppSelect
+                                value={difficultyFilter}
+                                onValueChange={setDifficultyFilter}
+                                ariaLabel="Filter by difficulty"
+                                size="sm"
+                                className="w-full rounded-none sm:w-36"
+                                contentClassName="rounded-none"
+                                options={[
+                                  { value: ALL, label: "All levels" },
+                                  ...filterOptions.difficulties.map((value) => ({
+                                    value,
+                                    label: value,
+                                  })),
+                                ]}
+                              />
+                            ) : null}
+                          </div>
+                          <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-(--color-text-secondary)">
+                            <span aria-live="polite">
+                              Showing {filteredStatements.length} of {domainStatements.length}
+                            </span>
+                            {hasActiveFilters ? (
+                              <button
+                                type="button"
+                                onClick={clearStatementFilters}
+                                className="inline-flex items-center gap-1 font-semibold text-(--brand-accent) hover:underline"
+                              >
+                                <X className="size-3.5" />
+                                Clear filters
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <div
+                        key={selectedDomainId}
+                        className="mt-3 divide-y divide-(--color-border) border border-(--color-border) animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
+                      >
+                        {filteredStatements.length > 0 ? (
+                          filteredStatements.map((statement) => (
+                            <Link
+                              key={statement.id}
+                              to="/hackathon/problems/$problemId"
+                              params={{ problemId: statement.id }}
+                              aria-label={`View ${statement.id}: ${statement.title}`}
+                              className="group flex items-center gap-2.5 px-3 py-3 transition-colors hover:bg-(--color-background-alt) sm:gap-3 sm:px-3.5"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-[11px] font-bold text-(--brand-accent)">
+                                    {statement.id}
+                                  </span>
+                                  <span className="bg-(--color-background-alt) px-1.5 py-0.5 text-[10.5px] font-semibold text-(--color-text-secondary)">
+                                    {statement.difficulty}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-[13.5px] font-semibold group-hover:text-(--brand-accent)">
+                                  {statement.title}
+                                </p>
+                                {statement.industry || statement.platform ? (
+                                  <p className="mt-0.5 text-[11.5px] text-(--color-text-secondary)">
+                                    {[statement.industry, statement.platform]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                ) : null}
+                                <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-(--color-text-muted)">
+                                  {statement.description}
+                                </p>
+                              </div>
+                              <span
+                                aria-hidden
+                                className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-(--brand-accent)/40 bg-white px-2.5 text-[12px] font-semibold text-(--brand-accent) transition-colors group-hover:border-(--brand-accent) group-hover:bg-(--brand-accent) group-hover:text-white min-[400px]:px-3"
+                              >
+                                <Eye className="size-3.5" />
+                                <span className="hidden min-[400px]:inline">View</span>
+                              </span>
+                            </Link>
+                          ))
+                        ) : domainStatements.length > 0 ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-4 text-[12.5px] text-(--color-text-secondary)">
+                            No problem statements match these filters.
                             <button
                               type="button"
                               onClick={clearStatementFilters}
-                              className="inline-flex items-center gap-1 font-semibold text-(--brand-accent) hover:underline"
+                              className="font-semibold text-(--brand-accent) hover:underline"
                             >
-                              <X className="size-3.5" />
                               Clear filters
                             </button>
-                          ) : null}
-                        </div>
+                          </div>
+                        ) : (
+                          <p className="p-4 text-[12.5px] text-(--color-text-secondary)">
+                            No problem statements are available in this domain yet.
+                          </p>
+                        )}
                       </div>
-                    ) : null}
-
-                    <div
-                      key={selectedDomainId}
-                      className="mt-3 divide-y divide-(--color-border) border border-(--color-border) animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
-                    >
-                      {filteredStatements.length > 0 ? (
-                        filteredStatements.map((statement) => (
-                          <Link
-                            key={statement.id}
-                            to="/hackathon/problems/$problemId"
-                            params={{ problemId: statement.id }}
-                            aria-label={`View ${statement.id}: ${statement.title}`}
-                            className="group flex items-center gap-2.5 px-3 py-3 transition-colors hover:bg-(--color-background-alt) sm:gap-3 sm:px-3.5"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-[11px] font-bold text-(--brand-accent)">
-                                  {statement.id}
-                                </span>
-                                <span className="bg-(--color-background-alt) px-1.5 py-0.5 text-[10.5px] font-semibold text-(--color-text-secondary)">
-                                  {statement.difficulty}
-                                </span>
-                              </div>
-                              <p className="mt-1 text-[13.5px] font-semibold group-hover:text-(--brand-accent)">
-                                {statement.title}
-                              </p>
-                              {statement.industry || statement.platform ? (
-                                <p className="mt-0.5 text-[11.5px] text-(--color-text-secondary)">
-                                  {[statement.industry, statement.platform]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </p>
-                              ) : null}
-                              <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-(--color-text-muted)">
-                                {statement.description}
-                              </p>
-                            </div>
-                            <span
-                              aria-hidden
-                              className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-(--brand-accent)/40 bg-white px-2.5 text-[12px] font-semibold text-(--brand-accent) transition-colors group-hover:border-(--brand-accent) group-hover:bg-(--brand-accent) group-hover:text-white min-[400px]:px-3"
-                            >
-                              <Eye className="size-3.5" />
-                              <span className="hidden min-[400px]:inline">View</span>
-                            </span>
-                          </Link>
-                        ))
-                      ) : domainStatements.length > 0 ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 p-4 text-[12.5px] text-(--color-text-secondary)">
-                          No problem statements match these filters.
-                          <button
-                            type="button"
-                            onClick={clearStatementFilters}
-                            className="font-semibold text-(--brand-accent) hover:underline"
-                          >
-                            Clear filters
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="p-4 text-[12.5px] text-(--color-text-secondary)">
-                          No problem statements are available in this domain yet.
-                        </p>
-                      )}
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-
+            )}
             <aside className={`${cardClass} h-fit p-4`}>
               <p className="text-[11px] font-semibold tracking-[0.08em] text-(--brand-accent) uppercase">
                 Hackathon info

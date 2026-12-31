@@ -553,8 +553,8 @@ export function isRsvpOpen(meetup: Meetup) {
 
 export function meetupStatusLabel(meetup: Meetup) {
   if (isMeetupCompleted(meetup)) return "Completed";
-  if (meetup.status === "coming-soon") return "Coming soon";
-  return "Open";
+  if (isRsvpOpen(meetup)) return "Open";
+  return "Coming soon";
 }
 
 export function meetupLocationLabel(meetup: Meetup) {

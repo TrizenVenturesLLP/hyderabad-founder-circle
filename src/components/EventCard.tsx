@@ -217,6 +217,7 @@ export function EventCard({
           {open && hackathon ? (
             <Link
               to="/hackathon/register"
+              search={{ event: meetup.slug }}
               className={cn("btn-primary min-w-0 flex-1 justify-center gap-1.5 px-3!", buttonSize)}
             >
               <Ticket className="size-3.5" strokeWidth={1.75} aria-hidden />

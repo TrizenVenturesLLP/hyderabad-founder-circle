@@ -99,7 +99,9 @@ export type JuryRoundOutcome = {
 };
 export type JuryEvaluation = {
   _id: string;
+  scoringMode?: "rubric" | "direct";
   criteriaScores: { criterionId: string; score: number }[];
+  directScore?: number | null;
   totalScore: number;
   comments: string;
   status: "draft" | "submitted";
@@ -326,6 +328,7 @@ export function getJuryEvaluation(hackathonId: string, teamId: string, round?: n
   return request<{
     evaluation: JuryEvaluation | null;
     rubric: JuryCriterion[];
+    rubricConfigured?: boolean;
     round?: number;
     latestRound?: number;
     awaitingSubmission?: boolean;
@@ -338,7 +341,9 @@ export function saveJuryEvaluationDraft(
   hackathonId: string,
   teamId: string,
   body: {
-    criteriaScores: Record<string, number>;
+    scoringMode: "rubric" | "direct";
+    criteriaScores?: Record<string, number>;
+    directScore?: number | null;
     comments: string;
     status: "draft";
     round?: number;
@@ -356,7 +361,13 @@ export function saveJuryEvaluationDraft(
 export function submitJuryEvaluation(
   hackathonId: string,
   teamId: string,
-  body: { criteriaScores?: Record<string, number>; comments?: string; round?: number } = {},
+  body: {
+    scoringMode: "rubric" | "direct";
+    criteriaScores?: Record<string, number>;
+    directScore?: number | null;
+    comments?: string;
+    round?: number;
+  },
 ) {
   return post<{ evaluation: JuryEvaluation }>(
     `/api/jury/hackathons/${encodeURIComponent(hackathonId)}/teams/${encodeURIComponent(teamId)}/evaluation/submit`,

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  ArrowUpRight,
   CalendarDays,
   Clock3,
   MapPin,
@@ -68,8 +69,12 @@ export function UpcomingHackathonDetails({ event }: { event: Meetup }) {
               </dl>
               <div className="niat-actions">
                 <HackathonRegistrationAction event={event} />
-                <a className="btn-primary inline-flex items-center justify-center" href="#domains">
-                  Explore {content.domains.length} domains
+                <a
+                  className="btn-primary inline-flex items-center justify-center gap-2"
+                  href="#domains"
+                >
+                  Explore {content.domains.length} domains{" "}
+                  <ArrowUpRight size={15} aria-hidden="true" />
                 </a>
                 <a
                   className="btn-secondary inline-flex items-center justify-center"

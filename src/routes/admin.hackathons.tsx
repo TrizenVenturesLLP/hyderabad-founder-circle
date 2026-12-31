@@ -67,6 +67,7 @@ import {
   type AdminHackathonWinnerCertificateItem,
   type AdminSessionUser,
 } from "@/lib/admin-api";
+import { fetchAdminEvents, updateAdminEventStatus, type AdminEvent } from "@/lib/admin-api";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -100,7 +101,7 @@ export const Route = createFileRoute("/admin/hackathons")({
   },
   component: AdminHackathonsPage,
   head: () => ({
-    meta: [{ title: "AI Hack x MRDU — Admin Problem Statements" }],
+    meta: [{ title: "Admin Problem Statements — Trizen Community" }],
   }),
 });
 
@@ -306,9 +307,47 @@ function toDateTimeInputValue(isoValue: string | null): string {
 }
 
 function AdminHackathonsPage() {
+  const { hackathon } = Route.useSearch();
+  return <AdminHackathonsContent key={hackathon ?? "overview"} />;
+}
+
+function AdminHackathonsContent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
   const search = Route.useSearch();
+  const [eventRecords, setEventRecords] = useState<AdminEvent[] | null>(null);
+  const [eventStatusError, setEventStatusError] = useState(false);
+  const [savingStatus, setSavingStatus] = useState<string | null>(null);
+  async function changeEventStatus(event: AdminEvent, status: AdminEvent["status"]) {
+    if (!event._id || savingStatus || status === event.status) return;
+    setSavingStatus(event._id);
+    try {
+      const { item } = await updateAdminEventStatus(event._id, status);
+      setEventRecords(
+        (records) => records?.map((record) => (record._id === event._id ? item : record)) ?? null,
+      );
+      toast.success("Hackathon status updated.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update hackathon status.");
+    } finally {
+      setSavingStatus(null);
+    }
+  }
+  const isOverview = !search.hackathon;
+  useEffect(() => {
+    if (!isOverview) return;
+    let cancelled = false;
+    fetchAdminEvents()
+      .then(({ items }) => {
+        if (!cancelled) setEventRecords(items);
+      })
+      .catch(() => {
+        if (!cancelled) setEventStatusError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOverview]);
   const { admin } = Route.useRouteContext() as { admin?: AdminSessionUser };
   const isSuperAdmin = admin?.role === "platform_admin";
   const selectedHackathon = findAdminHackathon(search.hackathon);
@@ -340,10 +379,23 @@ function AdminHackathonsPage() {
 
   const details = getHackathonDetails();
   const activeHackathonId = selectedHackathon?.id || hackathons[0].id;
-  const domains = details.domains;
+  const domains =
+    activeHackathonId === "trzn-niat-2027"
+      ? [
+          {
+            id: "artificial-intelligence",
+            name: "Artificial Intelligence & Intelligent Applications",
+          },
+          { id: "cybersecurity", name: "Cybersecurity & Digital Security" },
+          { id: "emerging-technologies", name: "Emerging Technologies & Innovation" },
+        ]
+      : details.domains;
 
   const [statements, setStatements] = useState<AdminProblemStatement[]>([]);
-  const [selectedDomain, setSelectedDomain] = useState<string>("ui-ux");
+  const [selectedTrack, setSelectedDomain] = useState<string>(domains[0].id);
+  const selectedDomain = domains.some(({ id }) => id === selectedTrack)
+    ? selectedTrack
+    : domains[0].id;
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [difficultyFilter, setDifficultyFilter] = useState<string>("all");
   const [selectionFilter, setSelectionFilter] = useState<SelectionState | "all">("all");
@@ -398,7 +450,7 @@ function AdminHackathonsPage() {
       }
 
       try {
-        const timer = await getServerReleaseTimer();
+        const timer = await getServerReleaseTimer(activeHackathonId);
         setReleaseAt(timer.releaseAt);
         setReleaseAtInput(toDateTimeInputValue(timer.releaseAt));
       } catch (error) {
@@ -475,7 +527,7 @@ function AdminHackathonsPage() {
     }
 
     try {
-      const timer = await saveServerReleaseTimer(releaseDate.toISOString());
+      const timer = await saveServerReleaseTimer(releaseDate.toISOString(), activeHackathonId);
 
       setReleaseAt(timer.releaseAt);
       toast.success("Problem statement release timer saved");
@@ -487,7 +539,7 @@ function AdminHackathonsPage() {
 
   async function handleClearReleaseTimer() {
     try {
-      await clearHackathonReleaseTimer();
+      await clearHackathonReleaseTimer(activeHackathonId);
 
       setReleaseAt(null);
       setReleaseAtInput("");
@@ -503,7 +555,7 @@ function AdminHackathonsPage() {
     if (!window.confirm("Reset the problem statement release timer?")) return;
 
     try {
-      await clearHackathonReleaseTimer();
+      await clearHackathonReleaseTimer(activeHackathonId);
 
       setReleaseAt(null);
       setReleaseAtInput("");
@@ -516,11 +568,12 @@ function AdminHackathonsPage() {
   }
 
   const handleOpenRegisteredStudents = useCallback(async () => {
+    setRegisteredUsers([]);
     setRegisteredUsersLoading(true);
     setRegisteredUsersError(null);
 
     try {
-      const data = await getHackathonRegisteredUsers();
+      const data = await getHackathonRegisteredUsers(activeHackathonId);
       const users = data.users || [];
       setRegisteredUsers(users);
       setEvaluationDrafts(
@@ -671,10 +724,14 @@ function AdminHackathonsPage() {
 
     setSavingEvaluationId(team._id);
     try {
-      const result = await saveHackathonEvaluation(team._id, {
-        scores: scores as HackathonEvaluationScores,
-        comments: draft.comments,
-      });
+      const result = await saveHackathonEvaluation(
+        team._id,
+        {
+          scores: scores as HackathonEvaluationScores,
+          comments: draft.comments,
+        },
+        activeHackathonId,
+      );
       if (result.user) {
         setRegisteredUsers((users) =>
           users.map((user) => (user._id === result.user?._id ? result.user! : user)),
@@ -697,7 +754,7 @@ function AdminHackathonsPage() {
 
     setRegisteredActionId(team._id);
     try {
-      await suspendHackathonUser(team._id);
+      await suspendHackathonUser(team._id, activeHackathonId);
       toast.success("Team suspended successfully");
       await handleOpenRegisteredStudents();
     } catch (error) {
@@ -710,7 +767,7 @@ function AdminHackathonsPage() {
   async function handleActivateTeam(team: RegisteredUserWithStatus) {
     setRegisteredActionId(team._id);
     try {
-      await activateHackathonUser(team._id);
+      await activateHackathonUser(team._id, activeHackathonId);
       toast.success("Team reactivated successfully");
       await handleOpenRegisteredStudents();
     } catch (error) {
@@ -731,7 +788,7 @@ function AdminHackathonsPage() {
 
     setRegisteredActionId(team._id);
     try {
-      await removeHackathonUser(team._id);
+      await removeHackathonUser(team._id, activeHackathonId);
       toast.success(`Team "${team.team_name}" removed`);
       setRemoveTarget(null);
       await handleOpenRegisteredStudents();
@@ -920,21 +977,24 @@ function AdminHackathonsPage() {
       .filter(Boolean);
 
     try {
-      await saveHackathonProblemStatement({
-        id: editingId ?? undefined,
-        domainId: formData.domainIds[0],
-        domainIds: formData.domainIds,
-        title: formData.title.trim(),
-        category: formData.category.trim() || "General",
-        difficulty: formData.difficulty,
-        organization: formData.organization.trim(),
-        contactInfo: formData.contactInfo.trim(),
-        industry: formData.industry.trim(),
-        scope: formData.scope.trim(),
-        platform: formData.platform.trim(),
-        description: formData.description.trim(),
-        deliverables,
-      });
+      await saveHackathonProblemStatement(
+        {
+          id: editingId ?? undefined,
+          domainId: formData.domainIds[0],
+          domainIds: formData.domainIds,
+          title: formData.title.trim(),
+          category: formData.category.trim() || "General",
+          difficulty: formData.difficulty,
+          organization: formData.organization.trim(),
+          contactInfo: formData.contactInfo.trim(),
+          industry: formData.industry.trim(),
+          scope: formData.scope.trim(),
+          platform: formData.platform.trim(),
+          description: formData.description.trim(),
+          deliverables,
+        },
+        activeHackathonId,
+      );
 
       const data = await getAdminHackathonProblemStatements(activeHackathonId);
       setStatements(data.statements || []);
@@ -978,7 +1038,7 @@ function AdminHackathonsPage() {
     }
 
     try {
-      const result = await bulkAddHackathonProblemStatements(parsedItems);
+      const result = await bulkAddHackathonProblemStatements(parsedItems, activeHackathonId);
       const refreshed = await getAdminHackathonProblemStatements(activeHackathonId);
       setStatements(refreshed.statements || []);
       toast.success(
@@ -995,7 +1055,7 @@ function AdminHackathonsPage() {
 
   async function handleDelete(id: string) {
     try {
-      await deleteHackathonProblemStatement(id);
+      await deleteHackathonProblemStatement(id, activeHackathonId);
 
       const data = await getAdminHackathonProblemStatements(activeHackathonId);
       setStatements(data.statements || []);
@@ -1050,14 +1110,14 @@ function AdminHackathonsPage() {
   async function handleReset() {
     if (
       window.confirm(
-        "Reset problem statements to the starter set? This will replace current entries.",
+        `Remove all problem statements for ${selectedHackathon?.title ?? hackathons[0].title}?`,
       )
     ) {
-      void clearHackathonProblemStatements()
+      void clearHackathonProblemStatements(activeHackathonId)
         .then(async () => {
           const refreshed = await getAdminHackathonProblemStatements(activeHackathonId);
           setStatements(refreshed.statements || []);
-          toast.success("Problem statements reset to starter templates");
+          toast.success("Problem statements cleared");
         })
         .catch((error) =>
           toast.error(
@@ -1095,10 +1155,23 @@ function AdminHackathonsPage() {
             const isActive = hackathon.id === activeHackathonId;
             const liveCount = isActive ? liveStatementCount : null;
             const pendingCount = isActive ? pendingApprovalCount : null;
+            const event = eventRecords?.find(({ slug }) => slug === hackathon.id);
+            const statusLabel =
+              event?.published === false
+                ? "Draft"
+                : event?.status === "open"
+                  ? "Open"
+                  : event?.status === "completed"
+                    ? "Completed"
+                    : event?.status === "coming-soon"
+                      ? "Coming soon"
+                      : eventStatusError || eventRecords
+                        ? "Status unavailable"
+                        : "Loading status…";
             const statusClass =
-              hackathon.status === "Ongoing"
+              statusLabel === "Open"
                 ? "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30"
-                : hackathon.status === "Completed"
+                : statusLabel === "Completed"
                   ? "bg-white/10 text-white/70 ring-white/20"
                   : "bg-indigo-300/15 text-indigo-100 ring-indigo-200/30";
 
@@ -1128,11 +1201,29 @@ function AdminHackathonsPage() {
                     <span
                       className={`shrink-0 px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusClass}`}
                     >
-                      {hackathon.status}
+                      {statusLabel}
                     </span>
                   </div>
                 </div>
 
+                {event?._id && (
+                  <label className="flex items-center justify-between gap-3 px-5 pt-4 text-sm">
+                    <span>{savingStatus === event._id ? "Saving status…" : "Event status"}</span>
+                    <select
+                      aria-label={`Event status for ${hackathon.title}`}
+                      className="rounded-md border border-border bg-white px-3 py-2"
+                      value={event.status}
+                      disabled={savingStatus !== null}
+                      onChange={(change) =>
+                        void changeEventStatus(event, change.target.value as AdminEvent["status"])
+                      }
+                    >
+                      <option value="coming-soon">Coming soon</option>
+                      <option value="open">Open</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  </label>
+                )}
                 <dl className="grid gap-3 px-5 py-4 text-[13px] sm:grid-cols-3">
                   <div className="flex items-start gap-2">
                     <CalendarDays className="mt-0.5 size-4 shrink-0 text-(--brand-accent)" />
@@ -1911,7 +2002,9 @@ function AdminHackathonsPage() {
       <AdminPageHeader
         title={
           <span className="inline-flex flex-wrap items-center gap-2.5">
-            Problem Statements
+            {selectedHackathon?.title
+              ? `${selectedHackathon.title} · Problem Statements`
+              : "Problem Statements"}
             <span
               className="inline-flex items-center gap-1 bg-(--brand-accent-soft) px-2 py-0.5 align-middle text-[12px] font-bold tracking-normal text-(--brand-accent)"
               style={{ fontFamily: "var(--font-sans)" }}
@@ -1925,7 +2018,8 @@ function AdminHackathonsPage() {
           <>
             {liveStatementCount} live
             {pendingApprovalCount ? ` · ${pendingApprovalCount} awaiting approval` : ""}
-            {rejectedStatementCount ? ` · ${rejectedStatementCount} rejected` : ""} across the 4
+            {rejectedStatementCount ? ` · ${rejectedStatementCount} rejected` : ""} across the{" "}
+            {domains.length}
             competition tracks. Statements shared across tracks are counted once here, but appear in
             each track&apos;s tab.
           </>
@@ -1936,7 +2030,7 @@ function AdminHackathonsPage() {
               type="button"
               onClick={handleReset}
               className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap border border-transparent px-2.5 max-sm:order-3 max-sm:border-border text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              title="Reset to starter seeds"
+              title="Clear this hackathon's problem statements"
             >
               <RotateCcw className="size-3.5" />
               Reset

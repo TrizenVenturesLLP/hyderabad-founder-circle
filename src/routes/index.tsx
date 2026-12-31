@@ -299,7 +299,9 @@ function FeaturedEvent({ event }: { event: Meetup }) {
           {!isCasaGoa &&
             isRsvpOpen(event) &&
             (isHackathonEvent(event) ? (
-              <Link to="/hackathon/register">Register →</Link>
+              <Link to="/hackathon/register" search={{ event: event.slug }}>
+                Register →
+              </Link>
             ) : (
               <RsvpButton event={event}>RSVP →</RsvpButton>
             ))}

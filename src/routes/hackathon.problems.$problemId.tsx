@@ -27,12 +27,15 @@ import {
   confirmHackathonProblem,
   getHackathonProblemStatements,
   getHackathonUserDetails,
+  getParticipantProblemStatements,
 } from "@/lib/hackathon-api";
+import { getMeetupBySlug, meetupDateLabel } from "@/lib/events";
 import { getStatementDomainIds, type ProblemStatement } from "@/lib/hackathon";
 import { StudentShell } from "@/components/student/StudentShell";
 import { ProjectSubmissionDialog } from "@/components/student/ProjectSubmissionDialog";
 
 export const Route = createFileRoute("/hackathon/problems/$problemId")({
+  ssr: false,
   beforeLoad: () => {
     const profile = getHackathonStudentProfile();
 
@@ -41,17 +44,22 @@ export const Route = createFileRoute("/hackathon/problems/$problemId")({
     }
   },
   loader: async ({ params }) => {
-    if (!areProblemStatementsReleased()) {
+    const slug = localStorage.getItem("trizen_hackathon_session_slug") ??
+      localStorage.getItem("trizen_hackathon_active_slug") ?? "ai-hack-x-mrdu-2026";
+    const isNiat = slug === "trzn-niat-2027";
+    if (!isNiat && !areProblemStatementsReleased()) {
       throw redirect({ to: "/dashboard" });
     }
 
     const profile = getHackathonStudentProfile();
-    const [data, teamResponse] = await Promise.all([
-      getHackathonProblemStatements(),
+    const [data, teamResponse, event] = await Promise.all([
+      isNiat ? getParticipantProblemStatements() : getHackathonProblemStatements(),
       profile
-        ? getHackathonUserDetails({ email: profile.email, phone: profile.mobile }).catch(() => null)
+        ? getHackathonUserDetails({ email: profile.email, phone: profile.mobile, hackathonSlug: slug })
         : null,
+      isNiat ? getMeetupBySlug(slug) : null,
     ]);
+    if ("released" in data && !data.released) throw redirect({ to: "/dashboard" });
     const team = teamResponse?.user ?? null;
     const isLead = !!team && team.email?.toLowerCase() === profile?.email?.toLowerCase();
     const teamStatementId = team?.problem_statement_id?.toUpperCase() || null;
@@ -68,15 +76,24 @@ export const Route = createFileRoute("/hackathon/problems/$problemId")({
       throw notFound();
     }
 
-    const domains = getHackathonDetails().domains;
+    const legacy = getHackathonDetails();
+    const details = isNiat ? {
+      ...legacy,
+      durationBadge: event?.time || "9:00 AM – 5:00 PM each day",
+      venue: { ...legacy.venue, dateLabel: event ? meetupDateLabel(event) : "6–7 January 2027",
+        name: event?.venue || "Venue to be announced", area: event?.city || "Hyderabad",
+        format: event?.format || "Offline", teamSize: `Up to ${event?.hackathonContent?.maxTeamSize ?? 4} members` },
+    } : legacy;
+    const domains = isNiat ? event?.hackathonContent?.domains ?? [] : legacy.domains;
     const domainNames = getStatementDomainIds(statement).map(
       (id) => domains.find((item) => item.id === id)?.name || id,
     );
 
     return {
-      statement,
+      statement: "full" in statement && statement.full ? { ...statement, available: false } : statement,
+      isNiat,
       domainNames,
-      details: getHackathonDetails(),
+      details,
       isLead,
       teamStatementId,
       leadName: team?.lead_name || "your Team Lead",
@@ -91,8 +108,8 @@ export const Route = createFileRoute("/hackathon/problems/$problemId")({
       { name: "robots", content: "noindex,nofollow" },
       {
         title: loaderData
-          ? `${loaderData.statement.id}: ${loaderData.statement.title} — AI HACK X MRDU`
-          : "Problem Statement — AI HACK X MRDU",
+          ? `${loaderData.statement.id}: ${loaderData.statement.title}`
+          : "Hackathon Problem Statement",
       },
       ...(loaderData
         ? [
@@ -426,6 +443,7 @@ function ProblemStatementDetailsPage() {
 
       {isLead && confirmed && profile?.email && profile?.mobile ? (
         <ProjectSubmissionDialog
+          useParticipantSession={loaderData.isNiat}
           open={isSubmitOpen}
           onOpenChange={setIsSubmitOpen}
           email={profile.email}

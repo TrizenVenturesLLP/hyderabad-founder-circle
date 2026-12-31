@@ -15,7 +15,14 @@ export const Route = createFileRoute("/hackathon/set-password")({
 type LinkState =
   | { status: "checking" }
   | { status: "invalid"; message: string }
-  | { status: "ready"; email: string; name: string; teamName: string; hasPassword: boolean };
+  | {
+      status: "ready";
+      email: string;
+      name: string;
+      teamName: string;
+      hasPassword: boolean;
+      hackathonSlug?: string;
+    };
 
 function readTokenFromHash() {
   if (typeof window === "undefined") return "";
@@ -49,7 +56,12 @@ function HackathonSetPasswordPage() {
     let cancelled = false;
     validateHackathonPasswordLink(value)
       .then((result) => {
-        if (!cancelled) setLink({ status: "ready", ...result });
+        if (!cancelled) {
+          if (result.hackathonSlug) {
+            window.localStorage.setItem("trizen_hackathon_active_slug", result.hackathonSlug);
+          }
+          setLink({ status: "ready", ...result });
+        }
       })
       .catch((cause) => {
         if (!cancelled) {
@@ -82,9 +94,13 @@ function HackathonSetPasswordPage() {
     setIsSubmitting(true);
     try {
       const result = await setHackathonPassword({ token, password });
+      const eventSlug =
+        link.status === "ready"
+          ? link.hackathonSlug || "ai-hack-x-mrdu-2026"
+          : "ai-hack-x-mrdu-2026";
       window.history.replaceState(null, "", window.location.pathname);
       void navigate({
-        to: `/hackathon/register?mode=login&passwordSet=1&email=${encodeURIComponent(result.email)}`,
+        to: `/hackathon/register?event=${encodeURIComponent(eventSlug)}&mode=login&passwordSet=1&email=${encodeURIComponent(result.email)}`,
         replace: true,
       });
     } catch (cause) {
@@ -130,7 +146,9 @@ function HackathonSetPasswordPage() {
       <main className="flex flex-1 items-center justify-center py-8">
         <div className="w-full max-w-[360px]">
           <p className="text-[10.5px] font-semibold uppercase tracking-wider text-primary">
-            AI HACK X MRDU 2026
+            {link.status === "ready" && link.hackathonSlug === "trzn-niat-2027"
+              ? "TRZN NIAT 2027"
+              : "AI HACK X MRDU 2026"}
           </p>
           <h1 className="mt-1 font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             Set your password

@@ -3,6 +3,7 @@ import type { ProblemStatement } from "./hackathon";
 import { getHackathonStudentToken } from "./hackathon-storage";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const hackathonQuery = (slug?: string) => (slug ? `?hackathon=${encodeURIComponent(slug)}` : "");
 
 async function hackathonFetch<T>(path: string, payload: Record<string, unknown>): Promise<T> {
   let response: Response;
@@ -63,6 +64,7 @@ export type HackathonTeamMemberPayload = {
 };
 
 export type HackathonRegistrationPayload = {
+  hackathonSlug?: string;
   team_name: string;
   lead_name: string;
   email: string;
@@ -83,6 +85,7 @@ export function validateHackathonPasswordLink(token: string) {
     name: string;
     teamName: string;
     hasPassword: boolean;
+    hackathonSlug?: string;
   }>("/api/hackathon/password/validate", { token });
 }
 
@@ -90,14 +93,22 @@ export function setHackathonPassword(payload: { token: string; password: string 
   return hackathonFetch<{ message: string; email: string }>("/api/hackathon/password/set", payload);
 }
 
-export function requestHackathonPasswordLink(email: string) {
-  return hackathonFetch<{ message: string }>("/api/hackathon/password/request-link", { email });
+export function requestHackathonPasswordLink(email: string, hackathonSlug?: string) {
+  return hackathonFetch<{ message: string }>("/api/hackathon/password/request-link", {
+    email,
+    hackathonSlug,
+  });
 }
 
-export function loginHackathonStudent(payload: { email: string; password: string }) {
+export function loginHackathonStudent(payload: {
+  email: string;
+  password: string;
+  hackathonSlug?: string;
+}) {
   return hackathonFetch<{
     ok?: boolean;
     message?: string;
+    hackathonSlug?: string;
     token: string;
     profile?: {
       name: string;
@@ -109,9 +120,17 @@ export function loginHackathonStudent(payload: { email: string; password: string
   }>("/api/hackathon/login", payload);
 }
 
+export function getParticipantProblemStatements() {
+  return participantCertificateFetch<{
+    released: boolean;
+    releaseAt: string | null;
+    statements: (ProblemStatement & { full: boolean })[];
+  }>("/api/hackathon/participant/problem-statements");
+}
+
 async function participantCertificateFetch<T>(path: string): Promise<T> {
   const token = getHackathonStudentToken();
-  if (!token) throw new Error("Please sign in again to access your certificate.");
+  if (!token) throw new Error("Please sign in again to continue.");
 
   let response: Response;
   try {
@@ -119,7 +138,7 @@ async function participantCertificateFetch<T>(path: string): Promise<T> {
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    throw new Error("Certificate service is unavailable. Please try again shortly.");
+    throw new Error("The service is unavailable. Please try again shortly.");
   }
 
   const responseText = await response.text();
@@ -221,7 +240,17 @@ type HackathonProposalState = {
   proposalSlots?: HackathonProposalSlots;
 };
 
-export function getHackathonUserDetails(payload: { email: string; phone: string }) {
+export function getHackathonUserDetails(payload: {
+  email: string;
+  phone: string;
+  hackathonSlug?: string;
+}) {
+  const activeSlug =
+    typeof window !== "undefined"
+      ? window.localStorage.getItem("trizen_hackathon_session_slug") ||
+        window.localStorage.getItem("trizen_hackathon_active_slug") ||
+        undefined
+      : undefined;
   return hackathonFetch<
     {
       message?: string;
@@ -229,7 +258,7 @@ export function getHackathonUserDetails(payload: { email: string; phone: string 
       /** Only present once the admin has published the round's results. */
       roundResult?: HackathonRoundResult | null;
     } & HackathonProposalState
-  >("/api/hackathon/user", payload);
+  >("/api/hackathon/user", { ...payload, hackathonSlug: payload.hackathonSlug ?? activeSlug });
 }
 
 export function proposeHackathonProblemStatement(payload: {
@@ -289,7 +318,13 @@ export function confirmHackathonProblem(payload: {
 }) {
   return hackathonFetch<{ message?: string; user?: HackathonRegisteredUser }>(
     "/api/hackathon/confirm-problem",
-    payload,
+    {
+      ...payload,
+      hackathonSlug:
+        typeof window === "undefined"
+          ? undefined
+          : (localStorage.getItem("trizen_hackathon_session_slug") ?? undefined),
+    },
   );
 }
 
@@ -332,8 +367,10 @@ export type HackathonEvaluation = {
 export async function saveHackathonEvaluation(
   id: string,
   evaluation: { scores: HackathonEvaluationScores; comments: string },
+  hackathon?: string,
 ) {
-  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}/evaluation`, {
+  const query = hackathon ? `?hackathon=${encodeURIComponent(hackathon)}` : "";
+  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}/evaluation${query}`, {
     method: "PATCH",
     headers: adminAuthHeaders(),
     body: JSON.stringify(evaluation),
@@ -356,8 +393,11 @@ export async function saveHackathonEvaluation(
   return data;
 }
 
-export async function getHackathonRegisteredUsers() {
-  const response = await fetch(`${API_BASE}/api/hackathon/users`, {
+export async function getHackathonRegisteredUsers(hackathon?: string) {
+  const path = hackathon
+    ? `/api/admin/hackathons/${encodeURIComponent(hackathon)}/teams`
+    : "/api/hackathon/users";
+  const response = await fetch(`${API_BASE}${path}`, {
     method: "GET",
     headers: adminAuthHeaders(),
   });
@@ -395,6 +435,9 @@ export type HackathonSubmissionPayload = {
   description: string;
   ppt: File;
   video_url: string;
+  room_number?: string;
+  other_links?: string;
+  useParticipantSession?: boolean;
 };
 
 export async function submitHackathonProject(payload: HackathonSubmissionPayload) {
@@ -409,9 +452,15 @@ export async function submitHackathonProject(payload: HackathonSubmissionPayload
     formData.append("description", payload.description);
     formData.append("ppt", payload.ppt);
     formData.append("video_url", payload.video_url);
+    if (payload.room_number) formData.append("room_number", payload.room_number);
+    if (payload.other_links) formData.append("other_links", payload.other_links);
 
-    response = await fetch(`${API_BASE}/api/hackathon/submit`, {
+    const token = payload.useParticipantSession ? getHackathonStudentToken() : null;
+    if (payload.useParticipantSession && !token) throw new Error("Please sign in again.");
+    const path = payload.useParticipantSession ? "/participant/submit" : "/submit";
+    response = await fetch(`${API_BASE}/api/hackathon${path}`, {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: formData,
     });
   } catch {
@@ -444,8 +493,9 @@ export async function submitHackathonProject(payload: HackathonSubmissionPayload
   return data;
 }
 
-export async function suspendHackathonUser(id: string) {
-  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}/suspend`, {
+export async function suspendHackathonUser(id: string, hackathon?: string) {
+  const query = hackathon ? `?hackathon=${encodeURIComponent(hackathon)}` : "";
+  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}/suspend${query}`, {
     method: "PATCH",
     headers: adminAuthHeaders(),
   });
@@ -469,8 +519,9 @@ export async function suspendHackathonUser(id: string) {
   return data;
 }
 
-export async function activateHackathonUser(id: string) {
-  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}/activate`, {
+export async function activateHackathonUser(id: string, hackathon?: string) {
+  const query = hackathon ? `?hackathon=${encodeURIComponent(hackathon)}` : "";
+  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}/activate${query}`, {
     method: "PATCH",
     headers: adminAuthHeaders(),
   });
@@ -494,8 +545,9 @@ export async function activateHackathonUser(id: string) {
   return data;
 }
 
-export async function removeHackathonUser(id: string) {
-  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}`, {
+export async function removeHackathonUser(id: string, hackathon?: string) {
+  const query = hackathon ? `?hackathon=${encodeURIComponent(hackathon)}` : "";
+  const response = await fetch(`${API_BASE}/api/hackathon/users/${id}${query}`, {
     method: "DELETE",
     headers: adminAuthHeaders(),
   });
@@ -518,13 +570,16 @@ export async function removeHackathonUser(id: string) {
 
   return data;
 }
-export async function getHackathonReleaseTimer() {
-  const response = await fetch(`${API_BASE}/api/hackathon/release-timer`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
+export async function getHackathonReleaseTimer(hackathon?: string) {
+  const response = await fetch(
+    `${API_BASE}/api/hackathon/release-timer${hackathonQuery(hackathon)}`,
+    {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+      },
     },
-  });
+  );
 
   const responseText = await response.text();
 
@@ -535,12 +590,15 @@ export async function getHackathonReleaseTimer() {
   return JSON.parse(responseText);
 }
 
-export async function saveHackathonReleaseTimer(releaseAt: string) {
-  const response = await fetch(`${API_BASE}/api/hackathon/release-timer`, {
-    method: "PUT",
-    headers: adminAuthHeaders(),
-    body: JSON.stringify({ releaseAt }),
-  });
+export async function saveHackathonReleaseTimer(releaseAt: string, hackathon?: string) {
+  const response = await fetch(
+    `${API_BASE}/api/hackathon/release-timer${hackathonQuery(hackathon)}`,
+    {
+      method: "PUT",
+      headers: adminAuthHeaders(),
+      body: JSON.stringify({ releaseAt }),
+    },
+  );
 
   const responseText = await response.text();
 
@@ -551,11 +609,14 @@ export async function saveHackathonReleaseTimer(releaseAt: string) {
   return JSON.parse(responseText);
 }
 
-export async function clearHackathonReleaseTimer() {
-  const response = await fetch(`${API_BASE}/api/hackathon/release-timer`, {
-    method: "DELETE",
-    headers: adminAuthHeaders(),
-  });
+export async function clearHackathonReleaseTimer(hackathon?: string) {
+  const response = await fetch(
+    `${API_BASE}/api/hackathon/release-timer${hackathonQuery(hackathon)}`,
+    {
+      method: "DELETE",
+      headers: adminAuthHeaders(),
+    },
+  );
 
   const responseText = await response.text();
 
@@ -613,26 +674,32 @@ export async function getAdminHackathonProblemStatements(hackathonId: string) {
   return data;
 }
 
-export async function saveHackathonProblemStatement(statement: {
-  id?: string;
-  domainId: string;
-  domainIds: string[];
-  title: string;
-  category: string;
-  difficulty: string;
-  organization?: string;
-  contactInfo: string;
-  industry?: string;
-  scope?: string;
-  platform?: string;
-  description: string;
-  deliverables: string[];
-}) {
-  const response = await fetch(`${API_BASE}/api/hackathon/problem-statements`, {
-    method: "POST",
-    headers: adminAuthHeaders(),
-    body: JSON.stringify(statement),
-  });
+export async function saveHackathonProblemStatement(
+  statement: {
+    id?: string;
+    domainId: string;
+    domainIds: string[];
+    title: string;
+    category: string;
+    difficulty: string;
+    organization?: string;
+    contactInfo: string;
+    industry?: string;
+    scope?: string;
+    platform?: string;
+    description: string;
+    deliverables: string[];
+  },
+  hackathon?: string,
+) {
+  const response = await fetch(
+    `${API_BASE}/api/hackathon/problem-statements${hackathonQuery(hackathon)}`,
+    {
+      method: "POST",
+      headers: adminAuthHeaders(),
+      body: JSON.stringify(statement),
+    },
+  );
 
   const responseText = await response.text();
 
@@ -656,12 +723,16 @@ export async function bulkAddHackathonProblemStatements(
     scope?: string;
     platform?: string;
   }[],
+  hackathon?: string,
 ) {
-  const response = await fetch(`${API_BASE}/api/hackathon/problem-statements/bulk`, {
-    method: "POST",
-    headers: adminAuthHeaders(),
-    body: JSON.stringify({ statements }),
-  });
+  const response = await fetch(
+    `${API_BASE}/api/hackathon/problem-statements/bulk${hackathonQuery(hackathon)}`,
+    {
+      method: "POST",
+      headers: adminAuthHeaders(),
+      body: JSON.stringify({ statements }),
+    },
+  );
   const responseText = await response.text();
   let data: { message?: string; statements?: unknown[] } = {};
   try {
@@ -677,11 +748,14 @@ export async function bulkAddHackathonProblemStatements(
   return data;
 }
 
-export async function clearHackathonProblemStatements() {
-  const response = await fetch(`${API_BASE}/api/hackathon/problem-statements`, {
-    method: "DELETE",
-    headers: adminAuthHeaders(),
-  });
+export async function clearHackathonProblemStatements(hackathon?: string) {
+  const response = await fetch(
+    `${API_BASE}/api/hackathon/problem-statements${hackathonQuery(hackathon)}`,
+    {
+      method: "DELETE",
+      headers: adminAuthHeaders(),
+    },
+  );
   const responseText = await response.text();
   if (!response.ok) {
     throw new Error(responseText.trim() || `Request failed with status ${response.status}.`);
@@ -689,9 +763,9 @@ export async function clearHackathonProblemStatements() {
   return JSON.parse(responseText);
 }
 
-export async function deleteHackathonProblemStatement(id: string) {
+export async function deleteHackathonProblemStatement(id: string, hackathon?: string) {
   const response = await fetch(
-    `${API_BASE}/api/hackathon/problem-statements/${encodeURIComponent(id)}`,
+    `${API_BASE}/api/hackathon/problem-statements/${encodeURIComponent(id)}${hackathonQuery(hackathon)}`,
     {
       method: "DELETE",
       headers: adminAuthHeaders(),

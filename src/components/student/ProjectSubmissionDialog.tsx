@@ -1,5 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react";
-import { AlertCircle, Clock3, Code2, DoorOpen, ExternalLink, FileText, Link, Upload } from "lucide-react";
+import { Code2, DoorOpen, ExternalLink, FileText, Link, Upload } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -20,6 +20,7 @@ export function ProjectSubmissionDialog({
   email,
   phone,
   statementId,
+  useParticipantSession = false,
   onSubmitted,
 }: {
   open: boolean;
@@ -27,6 +28,7 @@ export function ProjectSubmissionDialog({
   email: string;
   phone: string;
   statementId: string;
+  useParticipantSession?: boolean;
   onSubmitted: (user: HackathonRegisteredUser | undefined) => void;
 }) {
   const [githubRepo, setGithubRepo] = useState("");
@@ -34,7 +36,7 @@ export function ProjectSubmissionDialog({
   const [roomNumber, setRoomNumber] = useState("");
   const [otherLinks, setOtherLinks] = useState("");
   const [description, setDescription] = useState("");
-  const [pptUrl, setPptUrl] = useState("");
+  const [ppt, setPpt] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -46,16 +48,7 @@ export function ProjectSubmissionDialog({
 
   const deadlineMs = new Date(SUBMISSION_DEADLINE_ISO).getTime();
   const diffMs = deadlineMs - now;
-  const isExpired = diffMs <= 0;
-
-  function formatCountdown(ms: number) {
-    if (ms <= 0) return "00h 00m 00s";
-    const totalSecs = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSecs / 3600);
-    const mins = Math.floor((totalSecs % 3600) / 60);
-    const secs = totalSecs % 60;
-    return `${String(hours).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
-  }
+  const isExpired = !useParticipantSession && diffMs <= 0;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,8 +70,8 @@ export function ProjectSubmissionDialog({
       setError("Please enter a valid demo video link.");
       return;
     }
-    if (!/^https?:\/\/\S+$/i.test(pptUrl.trim())) {
-      setError("Please enter a valid presentation (PPT/PDF) link.");
+    if (!ppt || ppt.size > 10 * 1024 * 1024) {
+      setError("Please upload a PPT, PPTX, or PDF file up to 10 MB.");
       return;
     }
     if (!description.trim()) {
@@ -100,7 +93,8 @@ export function ProjectSubmissionDialog({
         phone,
         github_repo: githubRepo.trim(),
         description: description.trim(),
-        ppt_url: pptUrl.trim(),
+        ppt,
+        useParticipantSession,
         video_url: videoUrl.trim(),
         room_number: roomNumber.trim(),
         other_links: otherLinks.trim() || undefined,
@@ -115,16 +109,6 @@ export function ProjectSubmissionDialog({
     }
   }
 
-  const deadlineDateFormatted = new Date(SUBMISSION_DEADLINE_ISO).toLocaleString("en-US", {
-    timeZone: "Asia/Kolkata",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-
   return (
     <Dialog open={open} onOpenChange={(next) => !isSubmitting && onOpenChange(next)}>
       <DialogContent className="flex max-h-[90vh] max-w-xl flex-col gap-0 overflow-hidden p-0 sm:rounded-none max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:border-0">
@@ -134,7 +118,8 @@ export function ProjectSubmissionDialog({
           </p>
           <DialogTitle className="text-base">Submit your project</DialogTitle>
           <DialogDescription className="text-[12.5px]">
-            Add your repository, demo video, room number and presentation. Your team can submit only once.
+            Add your repository, demo video, room number and presentation. Your team can submit only
+            once.
           </DialogDescription>
         </DialogHeader>
 
@@ -213,19 +198,18 @@ export function ProjectSubmissionDialog({
             </label>
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold">
-                Presentation Link (Google Drive / Canva / Cloud link)
+                Presentation file
                 <p className="mt-0.5 text-[11.5px] font-normal text-amber-700">
-                  Please make sure your Google Drive / Cloud link has public viewer access enabled so the jury can view your presentation.
+                  Upload a PPT, PPTX, or PDF file up to 10 MB.
                 </p>
                 <span className="relative mt-1.5 block">
                   <FileText className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-(--color-text-muted)" />
                   <input
-                    type="url"
+                    type="file"
+                    accept=".ppt,.pptx,.pdf"
                     required
                     disabled={isSubmitting || isExpired}
-                    value={pptUrl}
-                    onChange={(event) => setPptUrl(event.target.value)}
-                    placeholder="https://drive.google.com/file/d/..."
+                    onChange={(event) => setPpt(event.target.files?.[0] ?? null)}
                     className={`${inputClass} h-9 pr-3 pl-8 font-normal`}
                   />
                 </span>

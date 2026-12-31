@@ -28,7 +28,7 @@ export function hackathonPosterForEvent(event: Meetup) {
 export function hackathonRegistrationHref(event: Meetup) {
   if (!isRsvpOpen(event)) return null;
   if (event.slug === POSTER_HACKATHON_DETAILS.id) return "/hackathon/register";
-  if (!event.ticketLink) return null;
+  if (!event.ticketLink) return `/hackathon/register?event=${encodeURIComponent(event.slug)}`;
 
   try {
     const url = new URL(event.ticketLink);

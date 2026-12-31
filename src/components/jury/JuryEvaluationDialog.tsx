@@ -37,6 +37,8 @@ type JuryEvaluationDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
+type ScoringMode = "rubric" | "direct";
+
 function scoresFrom(evaluation: JuryEvaluation | null) {
   return Object.fromEntries(
     (evaluation?.criteriaScores || []).map((item) => [item.criterionId, String(item.score)]),
@@ -61,7 +63,10 @@ export function JuryEvaluationDialog({
 }: JuryEvaluationDialogProps) {
   const [team, setTeam] = useState<JuryTeam | null>(null);
   const [rubric, setRubric] = useState<JuryCriterion[]>([]);
+  const [rubricConfigured, setRubricConfigured] = useState(true);
   const [evaluation, setEvaluation] = useState<JuryEvaluation | null>(null);
+  const [scoringMode, setScoringMode] = useState<ScoringMode>("rubric");
+  const [directScore, setDirectScore] = useState("");
   const [round, setRound] = useState(1);
   const [latestRound, setLatestRound] = useState(1);
   const [awaitingSubmission, setAwaitingSubmission] = useState(false);
@@ -87,10 +92,23 @@ export function JuryEvaluationDialog({
         if (!active) return;
         setTeam(teamData.team);
         setRubric(evaluationData.rubric);
+        const configured =
+          evaluationData.rubricConfigured ??
+          (evaluationData.rubric.length > 0 &&
+            evaluationData.rubric.reduce((sum, criterion) => sum + criterion.maxMarks, 0) === 100);
+        setRubricConfigured(configured);
         setRound(evaluationData.round ?? 1);
         setLatestRound(evaluationData.latestRound ?? teamData.team.round ?? 1);
         setAwaitingSubmission(Boolean(evaluationData.awaitingSubmission));
         setEvaluation(evaluationData.evaluation);
+        setScoringMode(
+          evaluationData.evaluation?.scoringMode ?? (configured ? "rubric" : "direct"),
+        );
+        setDirectScore(
+          evaluationData.evaluation?.directScore != null
+            ? String(evaluationData.evaluation.directScore)
+            : "",
+        );
         setComments(evaluationData.evaluation?.comments || "");
         setScores(scoresFrom(evaluationData.evaluation));
       })
@@ -106,8 +124,11 @@ export function JuryEvaluationDialog({
   }, [hackathonId, open, teamId]);
 
   const total = useMemo(
-    () => rubric.reduce((sum, criterion) => sum + (Number(scores[criterion.id]) || 0), 0),
-    [rubric, scores],
+    () =>
+      scoringMode === "direct"
+        ? Number(directScore) || 0
+        : rubric.reduce((sum, criterion) => sum + (Number(scores[criterion.id]) || 0), 0),
+    [directScore, rubric, scoringMode, scores],
   );
   const scoredCount = rubric.filter((criterion) => (scores[criterion.id] ?? "") !== "").length;
   const submitted = evaluation?.status === "submitted";
@@ -131,7 +152,16 @@ export function JuryEvaluationDialog({
       setRound(next);
       setAwaitingSubmission(Boolean(data.awaitingSubmission));
       setRubric(data.rubric);
+      const configured =
+        data.rubricConfigured ??
+        (data.rubric.length > 0 &&
+          data.rubric.reduce((sum, criterion) => sum + criterion.maxMarks, 0) === 100);
+      setRubricConfigured(configured);
       setEvaluation(data.evaluation);
+      setScoringMode(data.evaluation?.scoringMode ?? (configured ? "rubric" : "direct"));
+      setDirectScore(
+        data.evaluation?.directScore != null ? String(data.evaluation.directScore) : "",
+      );
       setComments(data.evaluation?.comments || "");
       setScores(scoresFrom(data.evaluation));
       setEditing(false);
@@ -150,18 +180,33 @@ export function JuryEvaluationDialog({
 
   function cancelEditing() {
     setScores(scoresFrom(evaluation));
+    setScoringMode(evaluation?.scoringMode ?? (rubricConfigured ? "rubric" : "direct"));
+    setDirectScore(evaluation?.directScore != null ? String(evaluation.directScore) : "");
     setComments(evaluation?.comments || "");
     setEditing(false);
     setError("");
   }
 
   async function saveDraft() {
+    const parsedDirectScore =
+      directScore !== "" && Number.isInteger(Number(directScore)) ? Number(directScore) : null;
+    if (
+      scoringMode === "direct" &&
+      directScore !== "" &&
+      (parsedDirectScore === null || parsedDirectScore < 0 || parsedDirectScore > 100)
+    ) {
+      setError("Enter a whole number from 0 to 100.");
+      return;
+    }
     setSaving("draft");
     setError("");
     setNotice("");
     try {
       const result = await saveJuryEvaluationDraft(hackathonId, teamId, {
-        criteriaScores: scorePayload(),
+        scoringMode,
+        ...(scoringMode === "rubric"
+          ? { criteriaScores: scorePayload() }
+          : { directScore: parsedDirectScore }),
         comments,
         status: "draft",
         round,
@@ -176,8 +221,17 @@ export function JuryEvaluationDialog({
   }
 
   async function submit() {
-    if (scoredCount < rubric.length) {
+    const parsedDirectScore =
+      directScore !== "" && Number.isInteger(Number(directScore)) ? Number(directScore) : null;
+    if (scoringMode === "rubric" && scoredCount < rubric.length) {
       setError("Select a mark for every criterion before submitting.");
+      return;
+    }
+    if (
+      scoringMode === "direct" &&
+      (parsedDirectScore === null || parsedDirectScore < 0 || parsedDirectScore > 100)
+    ) {
+      setError("Enter a whole number from 0 to 100 before submitting.");
       return;
     }
     const wasSubmitted = submitted;
@@ -186,7 +240,10 @@ export function JuryEvaluationDialog({
     setNotice("");
     try {
       const result = await submitJuryEvaluation(hackathonId, teamId, {
-        criteriaScores: scorePayload(),
+        scoringMode,
+        ...(scoringMode === "rubric"
+          ? { criteriaScores: scorePayload() }
+          : { directScore: parsedDirectScore }),
         comments,
         round,
       });
@@ -234,7 +291,9 @@ export function JuryEvaluationDialog({
                     ? `Your submitted ${latestRound > 1 ? `Round ${round} ` : ""}score. Use Edit score to change it.`
                     : latestRound > 1 && round === latestRound
                       ? `This team was selected for Round ${round}. Score it again for this round.`
-                      : "Review the submission, then pick a mark for each criterion."}
+                      : scoringMode === "direct"
+                        ? "Review the submission, then enter one overall mark out of 100."
+                        : "Review the submission, then pick a mark for each criterion."}
               </DialogDescription>
             </DialogHeader>
             <button
@@ -366,75 +425,136 @@ export function JuryEvaluationDialog({
                   the Team Lead submits it.
                 </p>
               ) : null}
-              <div className="mb-3 flex items-center justify-between text-xs text-(--color-text-muted)">
-                <span className="font-semibold tracking-[0.06em] uppercase">Scoring criteria</span>
-                <span className="tabular-nums">
-                  {scoredCount} of {rubric.length} scored
-                </span>
-              </div>
-              <ol className="grid gap-2.5">
-                {rubric.map((criterion, index) => {
-                  const value = scores[criterion.id] ?? "";
-                  const percent = value === "" ? 0 : (Number(value) / criterion.maxMarks) * 100;
-                  return (
-                    <li
-                      key={criterion.id}
-                      className={`rounded-xl border bg-white px-4 py-3.5 transition-colors ${value === "" && !readOnly ? "border-(--color-border)" : "border-(--brand-accent)/25"}`}
+              {rubricConfigured ? (
+                <div
+                  role="group"
+                  aria-label="Scoring method"
+                  className="mb-4 inline-flex rounded-xl border border-(--color-border) bg-white p-1"
+                >
+                  {(
+                    [
+                      ["rubric", "Score by criteria"],
+                      ["direct", "Overall score"],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={scoringMode === mode}
+                      disabled={readOnly || saving !== null}
+                      onClick={() => setScoringMode(mode)}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                        scoringMode === mode
+                          ? "bg-(--brand-accent) text-white"
+                          : "text-(--color-text-secondary) hover:bg-(--color-background-alt)"
+                      }`}
                     >
-                      <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:items-center">
-                        <span
-                          className={`grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums ${value === "" ? "bg-(--color-background-alt) text-(--color-text-muted)" : "bg-(--brand-accent) text-white"}`}
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mb-4 text-xs text-(--color-text-secondary)">
+                  This hackathon has no valid rubric, so score the team directly out of 100.
+                </p>
+              )}
+              {scoringMode === "direct" ? (
+                <label className="block max-w-sm rounded-xl border border-(--color-border) bg-white p-4">
+                  <span className="text-sm font-semibold">Overall score</span>
+                  <span className="mt-1 block text-xs text-(--color-text-secondary)">
+                    Enter one whole-number mark from 0 to 100.
+                  </span>
+                  <span className="mt-3 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      inputMode="numeric"
+                      value={directScore}
+                      onChange={(event) => setDirectScore(event.target.value)}
+                      disabled={readOnly}
+                      aria-label="Overall score out of 100"
+                      className="h-11 w-28 rounded-lg border border-(--color-border) px-3 text-lg font-semibold tabular-nums outline-none focus:border-(--brand-accent) disabled:bg-(--color-background-alt)"
+                    />
+                    <span className="text-sm text-(--color-text-muted)">/ 100</span>
+                  </span>
+                </label>
+              ) : (
+                <>
+                  <div className="mb-3 flex items-center justify-between text-xs text-(--color-text-muted)">
+                    <span className="font-semibold tracking-[0.06em] uppercase">
+                      Scoring criteria
+                    </span>
+                    <span className="tabular-nums">
+                      {scoredCount} of {rubric.length} scored
+                    </span>
+                  </div>
+                  <ol className="grid gap-2.5">
+                    {rubric.map((criterion, index) => {
+                      const value = scores[criterion.id] ?? "";
+                      const percent = value === "" ? 0 : (Number(value) / criterion.maxMarks) * 100;
+                      return (
+                        <li
+                          key={criterion.id}
+                          className={`rounded-xl border bg-white px-4 py-3.5 transition-colors ${value === "" && !readOnly ? "border-(--color-border)" : "border-(--brand-accent)/25"}`}
                         >
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold">{criterion.name}</p>
-                          {criterion.description ? (
-                            <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-secondary)">
-                              {criterion.description}
-                            </p>
-                          ) : null}
-                        </div>
-                        <div className="flex w-full items-center gap-2 pl-10 sm:w-auto sm:pl-0">
-                          <AppSelect
-                            ariaLabel={`${criterion.name} score`}
-                            value={value}
-                            onValueChange={(next) =>
-                              setScores((current) => ({ ...current, [criterion.id]: next }))
-                            }
-                            options={scoreOptions(criterion.maxMarks)}
-                            placeholder="Score"
-                            disabled={readOnly}
-                            className="flex-1 tabular-nums sm:w-24 sm:flex-none"
-                            contentClassName="max-h-64"
-                          />
-                          <span className="w-9 shrink-0 text-sm text-(--color-text-muted) tabular-nums">
-                            / {criterion.maxMarks}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="mt-3 h-1 overflow-hidden rounded-full bg-(--color-background-alt)">
-                        <div
-                          className="h-full rounded-full bg-(--brand-accent) transition-[width] duration-300"
-                          style={{ width: `${percent}%` }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+                          <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:items-center">
+                            <span
+                              className={`grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums ${value === "" ? "bg-(--color-background-alt) text-(--color-text-muted)" : "bg-(--brand-accent) text-white"}`}
+                            >
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold">{criterion.name}</p>
+                              {criterion.description ? (
+                                <p className="mt-0.5 text-xs leading-relaxed text-(--color-text-secondary)">
+                                  {criterion.description}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="flex w-full items-center gap-2 pl-10 sm:w-auto sm:pl-0">
+                              <AppSelect
+                                ariaLabel={`${criterion.name} score`}
+                                value={value}
+                                onValueChange={(next) =>
+                                  setScores((current) => ({ ...current, [criterion.id]: next }))
+                                }
+                                options={scoreOptions(criterion.maxMarks)}
+                                placeholder="Score"
+                                disabled={readOnly}
+                                className="flex-1 tabular-nums sm:w-24 sm:flex-none"
+                                contentClassName="max-h-64"
+                              />
+                              <span className="w-9 shrink-0 text-sm text-(--color-text-muted) tabular-nums">
+                                / {criterion.maxMarks}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-3 h-1 overflow-hidden rounded-full bg-(--color-background-alt)">
+                            <div
+                              className="h-full rounded-full bg-(--brand-accent) transition-[width] duration-300"
+                              style={{ width: `${percent}%` }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </>
+              )}
 
               <div className="mt-5 block text-sm font-medium">
-                <p className="text-sm font-medium text-foreground">
-                  Decision / Comment
-                </p>
+                <p className="text-sm font-medium text-foreground">Decision / Comment</p>
                 <div className="mt-2 flex items-center gap-3">
                   <button
                     type="button"
                     disabled={readOnly}
                     onClick={() => setComments("Approved")}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold transition-colors ${
-                      comments === "Approved" || comments.toLowerCase().includes("approve") || comments.toLowerCase().includes("accept")
+                      comments === "Approved" ||
+                      comments.toLowerCase().includes("approve") ||
+                      comments.toLowerCase().includes("accept")
                         ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
                         : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                     } disabled:opacity-60`}
@@ -482,7 +602,7 @@ export function JuryEvaluationDialog({
                 <p className="text-sm font-semibold">
                   Total{" "}
                   <span className="ml-1 font-(family-name:--font-brand) text-2xl tabular-nums">
-                    {total}
+                    {scoringMode === "direct" && directScore === "" ? "—" : total}
                   </span>
                   <span className="text-sm font-normal text-(--color-text-muted)"> / 100</span>
                 </p>

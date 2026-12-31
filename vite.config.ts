@@ -5,6 +5,9 @@
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv } from "vite";
+
+const localApi = loadEnv("development", process.cwd(), "VITE_").VITE_API_URL;
 
 export default defineConfig({
   tanstackStart: {
@@ -17,10 +20,15 @@ export default defineConfig({
     preset: "node-server",
   },
   vite: {
+    plugins: [{
+      name: "local-api-origin",
+      apply: "serve",
+      config: () => localApi ? { define: { "import.meta.env.VITE_API_URL": JSON.stringify(localApi) } } : {},
+    }],
     server: {
       proxy: {
         "/api": {
-          target: "http://127.0.0.1:4000",
+          target: localApi || "http://127.0.0.1:4000",
           changeOrigin: true,
         },
       },

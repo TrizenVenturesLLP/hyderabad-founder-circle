@@ -16,6 +16,14 @@ export const adminHackathons: HackathonCard[] = [
     status: "Upcoming",
     prizePool: "₹2,00,000",
   },
+  {
+    id: "trzn-niat-2027",
+    title: "TRZN NIAT 2027",
+    date: "January 6–7, 2027",
+    venue: "Venue to be announced",
+    status: "Upcoming",
+    prizePool: "₹20,000",
+  },
 ];
 
 export function findAdminHackathon(id: string | undefined) {

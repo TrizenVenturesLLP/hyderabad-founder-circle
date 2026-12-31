@@ -188,7 +188,11 @@ function HackathonCard({ entry, featured = false }: { entry: HackathonEntry; fea
         <div className="hackathon-card-actions">
           {registrationUrl ? (
             registrationUrl.startsWith("/") ? (
-              <Link to="/hackathon/register" className="hackathon-button is-primary">
+              <Link
+                to="/hackathon/register"
+                search={{ event: event.slug }}
+                className="hackathon-button is-primary"
+              >
                 Register Now <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
             ) : (

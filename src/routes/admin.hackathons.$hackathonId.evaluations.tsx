@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardCheck, Pencil, RotateCcw, Search, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppSelect } from "@/components/AppSelect";
@@ -14,9 +14,12 @@ import {
 } from "@/components/ui/dialog";
 import {
   fetchAdminHackathonEvaluations,
+  fetchAdminHackathonLeaderboard,
+  evaluateAdminHackathonTeam,
   reopenAdminHackathonEvaluation,
   updateAdminHackathonEvaluation,
   type AdminHackathonEvaluation,
+  type AdminHackathonRoundResult,
 } from "@/lib/admin-api";
 
 export const Route = createFileRoute("/admin/hackathons/$hackathonId/evaluations")({
@@ -42,6 +45,7 @@ type TeamSummary = {
   team: AdminHackathonEvaluation["teamId"];
   items: AdminHackathonEvaluation[];
   submittedCount: number;
+  directScoreCount: number;
   average: number | null;
   criterionAverages: { id: string; name: string; maxMarks: number; average: number | null }[];
   progress: Progress;
@@ -84,6 +88,9 @@ function AdminHackathonEvaluationsPage() {
     rubric: [],
   });
   const [loading, setLoading] = useState(true);
+  const [decisions, setDecisions] = useState<Record<string, string> | null>(null);
+  const [roundResult, setRoundResult] = useState<AdminHackathonRoundResult | null>(null);
+  const [decidingTeam, setDecidingTeam] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [workingId, setWorkingId] = useState("");
   const [search, setSearch] = useState("");
@@ -98,14 +105,52 @@ function AdminHackathonEvaluationsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    setDecisions(null);
+    setRoundResult(null);
     try {
       setResults(await fetchAdminHackathonEvaluations(hackathonId, round));
+      try {
+        const leaderboard = await fetchAdminHackathonLeaderboard(hackathonId, round);
+        setRoundResult(leaderboard.result ?? null);
+        setDecisions(
+          Object.fromEntries(
+            leaderboard.items.map((team) => [
+              team.teamId,
+              team.qualification === "qualified"
+                ? "Accepted"
+                : team.qualification === "disqualified"
+                  ? "Rejected"
+                  : "Pending decision",
+            ]),
+          ),
+        );
+      } catch {
+        setDecisions(null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load evaluations.");
     } finally {
       setLoading(false);
     }
   }, [hackathonId, round]);
+
+  async function evaluateTeam(teamId: string) {
+    if (decidingTeam || !roundResult || roundResult.publishedAt) return;
+    setDecidingTeam(teamId);
+    try {
+      const result = await evaluateAdminHackathonTeam(hackathonId, round, teamId);
+      toast.success(
+        result.qualification === "qualified"
+          ? "Team qualified for the next round."
+          : "Team did not qualify for the next round.",
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not evaluate the team.");
+    } finally {
+      setDecidingTeam(null);
+    }
+  }
 
   function startEditingScore(item: AdminHackathonEvaluation) {
     const initialScores: Record<string, number> = {};
@@ -191,6 +236,7 @@ function AdminHackathonEvaluationsPage() {
         team: items[0].teamId,
         items,
         submittedCount: submitted.length,
+        directScoreCount: submitted.filter((item) => item.scoringMode === "direct").length,
         average,
         criterionAverages,
         progress,
@@ -518,6 +564,52 @@ function AdminHackathonEvaluationsPage() {
                     </span>
                     <span className="text-xs text-muted-foreground">/ 100 avg</span>
                   </div>
+                  <p className="mt-2 text-xs font-semibold">
+                    {decisions
+                      ? (decisions[summary.team._id] ?? "Pending decision")
+                      : "Decision unavailable"}
+                  </p>
+                  {summary.directScoreCount > 0 ? (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {summary.directScoreCount} direct{" "}
+                      {summary.directScoreCount === 1 ? "score" : "scores"} out of 100
+                    </p>
+                  ) : null}
+                  <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
+                    {summary.criterionAverages
+                      .filter((criterion) => criterion.average !== null)
+                      .map((criterion) => (
+                        <div key={criterion.id} className="flex justify-between gap-2">
+                          <dt>{criterion.name}</dt>
+                          <dd className="shrink-0 tabular-nums">
+                            {criterion.average?.toFixed(1) ?? "—"} / {criterion.maxMarks}
+                          </dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {decisions?.[summary.team._id] === "Pending decision" &&
+                    summary.average !== null &&
+                    round < (results.maxRound ?? 2) &&
+                    (roundResult ? (
+                      <button
+                        type="button"
+                        className="btn-secondary mt-3 self-start"
+                        disabled={decidingTeam !== null || Boolean(roundResult.publishedAt)}
+                        onClick={() => void evaluateTeam(summary.team._id)}
+                      >
+                        {decidingTeam === summary.team._id
+                          ? "Evaluating…"
+                          : `Evaluate against ${roundResult.cutoff}/100 cutoff`}
+                      </button>
+                    ) : (
+                      <Link
+                        className="mt-3 text-xs text-primary underline"
+                        to="/admin/hackathons/$hackathonId/leaderboard"
+                        params={{ hackathonId }}
+                      >
+                        Set the round cutoff in Leaderboard
+                      </Link>
+                    ))}
                   <div className="mt-1.5 h-1.5 bg-muted">
                     <div
                       className="h-1.5 bg-primary transition-[width] duration-500"
@@ -553,19 +645,21 @@ function AdminHackathonEvaluationsPage() {
                   ) : null}
 
                   <ul className="mt-3 min-h-0 flex-1 space-y-1.5 overflow-hidden">
-                    {summary.criterionAverages.map((criterion) => (
-                      <li key={criterion.id} className="text-[11.5px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-muted-foreground">{criterion.name}</span>
-                          <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                            {criterion.average === null ? "—" : criterion.average.toFixed(1)}
-                            <span className="font-normal text-muted-foreground">
-                              /{criterion.maxMarks}
+                    {summary.criterionAverages
+                      .filter((criterion) => criterion.average !== null)
+                      .map((criterion) => (
+                        <li key={criterion.id} className="text-[11.5px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-muted-foreground">{criterion.name}</span>
+                            <span className="shrink-0 font-semibold text-foreground tabular-nums">
+                              {criterion.average === null ? "—" : criterion.average.toFixed(1)}
+                              <span className="font-normal text-muted-foreground">
+                                /{criterion.maxMarks}
+                              </span>
                             </span>
-                          </span>
-                        </div>
-                      </li>
-                    ))}
+                          </div>
+                        </li>
+                      ))}
                   </ul>
                 </div>
 
@@ -645,7 +739,10 @@ function AdminHackathonEvaluationsPage() {
 
                         <div className="grid gap-2.5 sm:grid-cols-2 mt-2">
                           {rubric.map((criterion) => (
-                            <label key={criterion.id} className="block text-[11.5px] font-semibold text-foreground">
+                            <label
+                              key={criterion.id}
+                              className="block text-[11.5px] font-semibold text-foreground"
+                            >
                               {criterion.name} (Max {criterion.maxMarks})
                               <input
                                 type="number"
@@ -653,7 +750,10 @@ function AdminHackathonEvaluationsPage() {
                                 max={criterion.maxMarks}
                                 value={editScores[criterion.id] ?? 0}
                                 onChange={(e) => {
-                                  const val = Math.max(0, Math.min(criterion.maxMarks, Number(e.target.value) || 0));
+                                  const val = Math.max(
+                                    0,
+                                    Math.min(criterion.maxMarks, Number(e.target.value) || 0),
+                                  );
                                   setEditScores((prev) => ({ ...prev, [criterion.id]: val }));
                                 }}
                                 className="mt-1 block w-full border border-border bg-white px-2.5 py-1 text-xs outline-none focus:border-primary"
@@ -729,9 +829,17 @@ function AdminHackathonEvaluationsPage() {
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <div className="flex items-center gap-2">
+                            {item.scoringMode === "direct" ? (
+                              <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-primary/10 text-primary">
+                                Direct score
+                              </span>
+                            ) : null}
                             <span className="text-base font-bold text-foreground tabular-nums">
                               {item.status === "pending" ? "—" : item.totalScore}
-                              <span className="text-xs font-normal text-muted-foreground"> / 100</span>
+                              <span className="text-xs font-normal text-muted-foreground">
+                                {" "}
+                                / 100
+                              </span>
                             </span>
                             <span
                               className={`px-1.5 py-0.5 text-[10.5px] font-semibold capitalize ${evaluationStatusTone[item.status]}`}
@@ -742,7 +850,8 @@ function AdminHackathonEvaluationsPage() {
                           {item.comments ? (
                             <span
                               className={`px-2 py-0.5 text-[11px] font-bold rounded ${
-                                item.comments.toLowerCase().includes("approve") || item.comments.toLowerCase().includes("accept")
+                                item.comments.toLowerCase().includes("approve") ||
+                                item.comments.toLowerCase().includes("accept")
                                   ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                                   : item.comments.toLowerCase().includes("reject")
                                     ? "bg-red-100 text-red-800 border border-red-300"
