@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Award, Download, ExternalLink, LoaderCircle, Star, Trophy } from "lucide-react";
 import {
   getParticipantCertificateUrl,
@@ -14,6 +14,16 @@ import {
 } from "@/lib/hackathon-api";
 
 export const Route = createFileRoute("/dashboard/certificate")({
+  beforeLoad: () => {
+    if (typeof window === "undefined") return;
+    const hackathonSlug =
+      localStorage.getItem("trizen_hackathon_session_slug") ??
+      localStorage.getItem("trizen_hackathon_active_slug") ??
+      HACKATHON_ID;
+    if (hackathonSlug === "trzn-niat-2027") {
+      throw redirect({ to: "/dashboard" });
+    }
+  },
   component: ParticipantCertificatePage,
 });
 

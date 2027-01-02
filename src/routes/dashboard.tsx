@@ -485,6 +485,7 @@ function EventDashboard({ slug }: { slug: string }) {
   return (
     <StudentShell
       pathname={pathname}
+      hackathonSlug={slug}
       teamName={backendUser?.team_name}
       roleLabel={roleLabel}
       memberCount={backendUser ? memberCount : null}

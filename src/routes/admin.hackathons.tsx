@@ -1535,7 +1535,7 @@ function AdminHackathonsContent() {
                   </summary>
 
                   <div className="border-t border-border bg-muted/10 px-4 py-4">
-                    <div className="grid gap-4 lg:grid-cols-3">
+                    <div className="grid gap-4 lg:grid-cols-4">
                       <div className="rounded-lg border border-border bg-white p-4">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                           Team Lead
@@ -1570,6 +1570,43 @@ function AdminHackathonsContent() {
                           {team.members.length} registered member
                           {team.members.length === 1 ? "" : "s"}
                         </p>
+                      </div>
+
+                      <div className="rounded-lg border border-border bg-white p-4">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Payment
+                        </p>
+                        <span
+                          className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            team.registrationPayment?.status === "paid"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {team.registrationPayment?.status === "paid"
+                            ? "Paid"
+                            : team.registrationPayment
+                              ? "Pending"
+                              : "Not recorded"}
+                        </span>
+                        {team.registrationPayment ? (
+                          <>
+                            <p className="mt-2 text-sm font-bold text-foreground">
+                              ₹{team.registrationPayment.amountInr.toLocaleString("en-IN")}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {team.registrationPayment.participantCount} participant
+                              {team.registrationPayment.participantCount === 1 ? "" : "s"}
+                              {team.registrationPayment.paidAt
+                                ? ` · ${new Date(team.registrationPayment.paidAt).toLocaleDateString()}`
+                                : ""}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            No payment record available.
+                          </p>
+                        )}
                       </div>
                     </div>
 

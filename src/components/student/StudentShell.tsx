@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 type StudentShellProps = {
   pathname: string;
+  hackathonSlug: string;
   teamName?: string | null;
   roleLabel: string;
   memberCount?: number | null;
@@ -68,6 +69,7 @@ function Brand() {
 
 export function StudentShell({
   pathname,
+  hackathonSlug,
   teamName,
   roleLabel,
   memberCount,
@@ -211,17 +213,19 @@ export function StudentShell({
             <Users className={iconClass(pathname === "/dashboard/team")} strokeWidth={1.75} />
             My Team
           </Link>
-          <Link
-            to="/dashboard/certificate"
-            aria-current={pathname === "/dashboard/certificate" ? "page" : undefined}
-            className={linkClass(pathname === "/dashboard/certificate")}
-          >
-            <Award
-              className={iconClass(pathname === "/dashboard/certificate")}
-              strokeWidth={1.75}
-            />
-            Certificate
-          </Link>
+          {hackathonSlug !== "trzn-niat-2027" ? (
+            <Link
+              to="/dashboard/certificate"
+              aria-current={pathname === "/dashboard/certificate" ? "page" : undefined}
+              className={linkClass(pathname === "/dashboard/certificate")}
+            >
+              <Award
+                className={iconClass(pathname === "/dashboard/certificate")}
+                strokeWidth={1.75}
+              />
+              Certificate
+            </Link>
+          ) : null}
 
           <div className="mt-auto pt-2">
             <Link to="/hackathon" className={linkClass(false)}>
@@ -297,15 +301,17 @@ export function StudentShell({
           <Users className="size-5" strokeWidth={1.75} />
           My Team
         </Link>
-        <Link
-          to="/dashboard/certificate"
-          aria-current={pathname === "/dashboard/certificate" ? "page" : undefined}
-          className={bottomLinkClass(pathname === "/dashboard/certificate")}
-        >
-          <BottomIndicator active={pathname === "/dashboard/certificate"} />
-          <Award className="size-5" strokeWidth={1.75} />
-          Certificate
-        </Link>
+        {hackathonSlug !== "trzn-niat-2027" ? (
+          <Link
+            to="/dashboard/certificate"
+            aria-current={pathname === "/dashboard/certificate" ? "page" : undefined}
+            className={bottomLinkClass(pathname === "/dashboard/certificate")}
+          >
+            <BottomIndicator active={pathname === "/dashboard/certificate"} />
+            <Award className="size-5" strokeWidth={1.75} />
+            Certificate
+          </Link>
+        ) : null}
       </nav>
     </div>
   );

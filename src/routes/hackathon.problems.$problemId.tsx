@@ -44,8 +44,10 @@ export const Route = createFileRoute("/hackathon/problems/$problemId")({
     }
   },
   loader: async ({ params }) => {
-    const slug = localStorage.getItem("trizen_hackathon_session_slug") ??
-      localStorage.getItem("trizen_hackathon_active_slug") ?? "ai-hack-x-mrdu-2026";
+    const slug =
+      localStorage.getItem("trizen_hackathon_session_slug") ??
+      localStorage.getItem("trizen_hackathon_active_slug") ??
+      "ai-hack-x-mrdu-2026";
     const isNiat = slug === "trzn-niat-2027";
     if (!isNiat && !areProblemStatementsReleased()) {
       throw redirect({ to: "/dashboard" });
@@ -55,7 +57,11 @@ export const Route = createFileRoute("/hackathon/problems/$problemId")({
     const [data, teamResponse, event] = await Promise.all([
       isNiat ? getParticipantProblemStatements() : getHackathonProblemStatements(),
       profile
-        ? getHackathonUserDetails({ email: profile.email, phone: profile.mobile, hackathonSlug: slug })
+        ? getHackathonUserDetails({
+            email: profile.email,
+            phone: profile.mobile,
+            hackathonSlug: slug,
+          })
         : null,
       isNiat ? getMeetupBySlug(slug) : null,
     ]);
@@ -77,20 +83,29 @@ export const Route = createFileRoute("/hackathon/problems/$problemId")({
     }
 
     const legacy = getHackathonDetails();
-    const details = isNiat ? {
-      ...legacy,
-      durationBadge: event?.time || "9:00 AM – 5:00 PM each day",
-      venue: { ...legacy.venue, dateLabel: event ? meetupDateLabel(event) : "6–7 January 2027",
-        name: event?.venue || "Venue to be announced", area: event?.city || "Hyderabad",
-        format: event?.format || "Offline", teamSize: `Up to ${event?.hackathonContent?.maxTeamSize ?? 4} members` },
-    } : legacy;
-    const domains = isNiat ? event?.hackathonContent?.domains ?? [] : legacy.domains;
+    const details = isNiat
+      ? {
+          ...legacy,
+          durationBadge: event?.time || "9:00 AM – 5:00 PM each day",
+          venue: {
+            ...legacy.venue,
+            dateLabel: event ? meetupDateLabel(event) : "6–7 January 2027",
+            name: event?.venue || "Venue to be announced",
+            area: event?.city || "Hyderabad",
+            format: event?.format || "Offline",
+            teamSize: `Up to ${event?.hackathonContent?.maxTeamSize ?? 4} members`,
+          },
+        }
+      : legacy;
+    const domains = isNiat ? (event?.hackathonContent?.domains ?? []) : legacy.domains;
     const domainNames = getStatementDomainIds(statement).map(
       (id) => domains.find((item) => item.id === id)?.name || id,
     );
 
     return {
-      statement: "full" in statement && statement.full ? { ...statement, available: false } : statement,
+      statement:
+        "full" in statement && statement.full ? { ...statement, available: false } : statement,
+      hackathonSlug: slug,
       isNiat,
       domainNames,
       details,
@@ -140,6 +155,7 @@ function ProblemStatementDetailsPage() {
   const navigate = useNavigate();
   const {
     statement,
+    hackathonSlug,
     domainNames,
     details,
     isLead,
@@ -221,6 +237,7 @@ function ProblemStatementDetailsPage() {
   return (
     <StudentShell
       pathname={pathname}
+      hackathonSlug={hackathonSlug}
       teamName={teamName}
       roleLabel={roleLabel}
       memberCount={memberCount}

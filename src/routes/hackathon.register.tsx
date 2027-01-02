@@ -8,6 +8,7 @@ import {
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
   Eye,
   EyeOff,
@@ -24,11 +25,14 @@ import { POSTER_HACKATHON_DETAILS } from "@/lib/hackathon-data";
 import { MAX_TEAM_MEMBERS } from "@/lib/hackathon";
 import {
   HackathonApiError,
+  createHackathonRegistrationOrder,
   loginHackathonStudent,
   registerHackathonStudent,
   requestHackathonPasswordLink,
+  type HackathonRegistrationPayload,
   type HackathonTeamMemberPayload,
 } from "@/lib/hackathon-api";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 import {
   getHackathonDetails,
   getHackathonStudentProfile,
@@ -63,6 +67,12 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
 
 const registrationSteps = [
   "Register your team. The Team Lead and every member get an email.",
+  "Everyone sets a password from the link in their email and signs in.",
+  "The Team Lead confirms one problem statement and submits the project.",
+];
+const NIAT_REGISTRATION_FEE_INR = 100;
+const niatRegistrationSteps = [
+  `Pay ₹${NIAT_REGISTRATION_FEE_INR} per participant to register your team. Confirmation emails follow successful payment.`,
   "Everyone sets a password from the link in their email and signs in.",
   "The Team Lead confirms one problem statement and submits the project.",
 ];
@@ -101,6 +111,9 @@ function HackathonRegistrationPage() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [pendingNiatRegistration, setPendingNiatRegistration] =
+    useState<HackathonRegistrationPayload | null>(null);
   const [isInvitation, setIsInvitation] = useState(false);
   const [passwordNotSet, setPasswordNotSet] = useState(false);
   const [linkStatus, setLinkStatus] = useState<{ tone: "success" | "error"; text: string } | null>(
@@ -108,6 +121,7 @@ function HackathonRegistrationPage() {
   );
   const [isSendingLink, setIsSendingLink] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
+  const maxTeamParticipants = isNiatRegistration ? 4 : MAX_TEAM_MEMBERS;
 
   useEffect(() => {
     setDetails(getHackathonDetails());
@@ -201,7 +215,7 @@ function HackathonRegistrationPage() {
   }
 
   function addMember() {
-    if (members.length >= MAX_TEAM_MEMBERS - 1) return;
+    if (members.length >= maxTeamParticipants - 1) return;
 
     setMembers((current) => [
       ...current,
@@ -226,11 +240,39 @@ function HackathonRegistrationPage() {
     }));
   }
 
+  function finishRegistration(email: string, message?: string) {
+    setPendingNiatRegistration(null);
+    setLogin({ email, password: "" });
+    setIsInvitation(false);
+    setPasswordNotSet(true);
+    setLinkStatus(null);
+    setStep("login");
+    setError("");
+    setSuccessMessage(message || "Registration is successful");
+  }
+
   async function handleRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
     setSuccessMessage("");
+
+    if (pendingNiatRegistration) {
+      setIsSubmitting(true);
+      try {
+        const response = await registerHackathonStudent(pendingNiatRegistration);
+        finishRegistration(pendingNiatRegistration.email, response.message);
+      } catch (registrationError) {
+        setError(
+          registrationError instanceof Error
+            ? registrationError.message
+            : "Could not finish registration. Retry without making another payment.",
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
 
     if (!teamName.trim()) {
       setError("Please enter your team name.");
@@ -271,6 +313,16 @@ function HackathonRegistrationPage() {
       }
     }
 
+    if (isNiatRegistration) {
+      const participantEmails = [lead.email, ...members.map((member) => member.email)].map(
+        (email) => email.trim().toLowerCase(),
+      );
+      if (new Set(participantEmails).size !== participantEmails.length) {
+        setError("Each participant must use a unique email address.");
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -294,23 +346,71 @@ function HackathonRegistrationPage() {
         })),
       ];
 
-      const response = await registerHackathonStudent({
+      const registrationPayload = {
         hackathonSlug,
         team_name: teamName.trim(),
         lead_name: profile.name,
         email: profile.email,
         phone: profile.mobile,
         members: teamMembers,
-      });
+      };
 
-      setLogin({ email: profile.email, password: "" });
-      setIsInvitation(false);
-      setPasswordNotSet(true);
-      setLinkStatus(null);
-      setStep("login");
+      if (isNiatRegistration) {
+        const order = await createHackathonRegistrationOrder({
+          hackathonSlug,
+          participantCount: teamMembers.length,
+          email: profile.email,
+        });
 
-      setSuccessMessage(response.message || "Registration is successful");
+        setIsCheckoutOpen(true);
+        await openRazorpayCheckout({
+          keyId: order.keyId,
+          orderId: order.orderId,
+          amount: order.amount,
+          currency: order.currency,
+          name: "TRZN NIAT 2027",
+          description: `${teamMembers.length} participant${teamMembers.length === 1 ? "" : "s"} × ₹${NIAT_REGISTRATION_FEE_INR}`,
+          prefill: {
+            name: profile.name,
+            email: profile.email,
+            contact: profile.mobile,
+          },
+          onSuccess: async (paymentResponse) => {
+            setIsCheckoutOpen(false);
+            setIsSubmitting(true);
+            const paidRegistrationPayload = {
+              ...registrationPayload,
+              ...paymentResponse,
+            };
+            setPendingNiatRegistration(paidRegistrationPayload);
+            try {
+              const response = await registerHackathonStudent(paidRegistrationPayload);
+              finishRegistration(profile.email, response.message);
+            } catch (registrationError) {
+              setError(
+                registrationError instanceof Error
+                  ? `${registrationError.message} Your payment was received; retry registration without paying again.`
+                  : "Payment succeeded, but registration could not be completed. Retry without paying again.",
+              );
+            } finally {
+              setIsSubmitting(false);
+            }
+          },
+          onDismiss: () => {
+            setIsCheckoutOpen(false);
+            setError("Payment cancelled. Your team has not been registered.");
+          },
+          onFailure: () => {
+            setError("Payment failed. You can retry in Razorpay checkout.");
+          },
+        });
+        return;
+      }
+
+      const response = await registerHackathonStudent(registrationPayload);
+      finishRegistration(profile.email, response.message);
     } catch (registrationError) {
+      setIsCheckoutOpen(false);
       setError(
         registrationError instanceof Error
           ? registrationError.message
@@ -387,6 +487,7 @@ function HackathonRegistrationPage() {
         teamSize: details.venue.teamSize,
         prize: details.prizePool,
       };
+  const displayedRegistrationSteps = isNiatRegistration ? niatRegistrationSteps : registrationSteps;
   const facts = [
     { label: "Dates", value: registrationDetails.date, Icon: CalendarDays },
     { label: "Venue", value: registrationDetails.venue, Icon: MapPin },
@@ -396,6 +497,8 @@ function HackathonRegistrationPage() {
   const helpContact = details.coordinators.find(
     (person) => person.type === "student" && person.phone,
   );
+  const participantCount = members.length + 1;
+  const niatRegistrationTotalInr = participantCount * NIAT_REGISTRATION_FEE_INR;
 
   return (
     <div className="niat-registration-page min-h-[calc(100dvh-72px)] bg-background lg:grid lg:grid-cols-2">
@@ -472,7 +575,7 @@ function HackathonRegistrationPage() {
               How it works
             </p>
             <ol className="mt-3 space-y-2.5">
-              {registrationSteps.map((item, index) => (
+              {displayedRegistrationSteps.map((item, index) => (
                 <li key={item} className="flex items-start gap-2.5 text-[13px] text-white/85">
                   <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-white/10 text-[11px] font-semibold">
                     {index + 1}
@@ -577,146 +680,195 @@ function HackathonRegistrationPage() {
             </form>
           ) : step === "register" ? (
             <form onSubmit={handleRegistration} className="mt-5 space-y-5">
-              {/* Team Details */}
-              <section>
-                <div className="mb-2.5 flex items-center gap-1.5">
-                  <Users className="size-4 text-primary" />
-                  <h2 className="text-sm font-semibold text-foreground">Team Details</h2>
-                </div>
-
-                <div>
-                  <Field
-                    icon={Users}
-                    label="Team name"
-                    name="teamName"
-                    value={teamName}
-                    onChange={(event) => setTeamName(event.target.value)}
-                    placeholder="Enter your team name"
-                  />
-                </div>
-              </section>
-
-              {/* Team Lead */}
-              <section>
-                <h2 className="mb-2.5 text-sm font-semibold text-foreground">Team Lead</h2>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    icon={UserRound}
-                    label="Full name"
-                    containerClassName="sm:col-span-2"
-                    name="name"
-                    value={lead.name}
-                    onChange={updateLead}
-                    placeholder="Team Lead name"
-                  />
-                  <Field
-                    icon={Phone}
-                    label="Mobile number"
-                    name="mobile"
-                    value={lead.mobile}
-                    onChange={updateLead}
-                    placeholder="Mobile number"
-                    type="tel"
-                  />
-                  <Field
-                    icon={Mail}
-                    label="Email address"
-                    name="email"
-                    value={lead.email}
-                    onChange={updateLead}
-                    placeholder="Email address"
-                    type="email"
-                  />
-                </div>
-              </section>
-
-              {/* Team Members */}
-              <section>
-                <div className="mb-2.5 flex items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground">Team Members</h2>
-                    <p className="text-[11.5px] text-muted-foreground">
-                      Add up to {MAX_TEAM_MEMBERS - 1} additional members.
-                    </p>
+              <fieldset disabled={Boolean(pendingNiatRegistration)} className="space-y-5">
+                {/* Team Details */}
+                <section>
+                  <div className="mb-2.5 flex items-center gap-1.5">
+                    <Users className="size-4 text-primary" />
+                    <h2 className="text-sm font-semibold text-foreground">Team Details</h2>
                   </div>
 
-                  <span className="text-[11.5px] font-medium text-muted-foreground">
-                    {members.length + 1}/{MAX_TEAM_MEMBERS} members
-                  </span>
-                </div>
+                  <div>
+                    <Field
+                      icon={Users}
+                      label="Team name"
+                      name="teamName"
+                      value={teamName}
+                      onChange={(event) => setTeamName(event.target.value)}
+                      placeholder="Enter your team name"
+                    />
+                  </div>
+                </section>
 
-                <div className="space-y-2.5">
-                  {members.map((member, index) => (
-                    <div key={index} className="rounded-md border border-border bg-background p-3">
-                      <div className="mb-2 flex items-center justify-between">
-                        <h3 className="text-xs font-semibold text-foreground">
-                          Member {index + 1}
-                        </h3>
+                {/* Team Lead */}
+                <section>
+                  <h2 className="mb-2.5 text-sm font-semibold text-foreground">Team Lead</h2>
 
-                        <button
-                          type="button"
-                          onClick={() => removeMember(index)}
-                          className="text-[11.5px] font-medium text-destructive hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      icon={UserRound}
+                      label="Full name"
+                      containerClassName="sm:col-span-2"
+                      name="name"
+                      value={lead.name}
+                      onChange={updateLead}
+                      placeholder="Team Lead name"
+                    />
+                    <Field
+                      icon={Phone}
+                      label="Mobile number"
+                      name="mobile"
+                      value={lead.mobile}
+                      onChange={updateLead}
+                      placeholder="Mobile number"
+                      type="tel"
+                    />
+                    <Field
+                      icon={Mail}
+                      label="Email address"
+                      name="email"
+                      value={lead.email}
+                      onChange={updateLead}
+                      placeholder="Email address"
+                      type="email"
+                    />
+                  </div>
+                </section>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <Field
-                          icon={UserRound}
-                          label="Full name"
-                          containerClassName="sm:col-span-2"
-                          name="name"
-                          value={member.name}
-                          onChange={(event) => updateMember(index, event)}
-                          placeholder="Member name"
-                        />
-                        <Field
-                          icon={Phone}
-                          label="Mobile number"
-                          name="mobile"
-                          value={member.mobile}
-                          onChange={(event) => updateMember(index, event)}
-                          placeholder="Mobile number"
-                          type="tel"
-                        />
-                        <Field
-                          icon={Mail}
-                          label="Email address"
-                          name="email"
-                          value={member.email}
-                          onChange={(event) => updateMember(index, event)}
-                          placeholder="Email address"
-                          type="email"
-                        />
-                      </div>
+                {/* Team Members */}
+                <section>
+                  <div className="mb-2.5 flex items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-sm font-semibold text-foreground">Team Members</h2>
+                      <p className="text-[11.5px] text-muted-foreground">
+                        Add up to {maxTeamParticipants - 1} additional members. The Team Lead counts
+                        as one participant.
+                      </p>
                     </div>
-                  ))}
-                </div>
 
-                {members.length < MAX_TEAM_MEMBERS - 1 && (
-                  <button
-                    type="button"
-                    onClick={addMember}
-                    className="mt-2.5 w-full rounded-md border border-dashed border-primary/40 px-4 py-2 text-[13px] font-semibold text-primary transition hover:bg-primary/5"
-                  >
-                    + Add Team Member
-                  </button>
-                )}
-              </section>
+                    <span className="text-[11.5px] font-medium text-muted-foreground">
+                      {participantCount}/{maxTeamParticipants} participants
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {members.map((member, index) => (
+                      <div
+                        key={index}
+                        className="rounded-md border border-border bg-background p-3"
+                      >
+                        <div className="mb-2 flex items-center justify-between">
+                          <h3 className="text-xs font-semibold text-foreground">
+                            Member {index + 1}
+                          </h3>
+
+                          <button
+                            type="button"
+                            onClick={() => removeMember(index)}
+                            className="text-[11.5px] font-medium text-destructive hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field
+                            icon={UserRound}
+                            label="Full name"
+                            containerClassName="sm:col-span-2"
+                            name="name"
+                            value={member.name}
+                            onChange={(event) => updateMember(index, event)}
+                            placeholder="Member name"
+                          />
+                          <Field
+                            icon={Phone}
+                            label="Mobile number"
+                            name="mobile"
+                            value={member.mobile}
+                            onChange={(event) => updateMember(index, event)}
+                            placeholder="Mobile number"
+                            type="tel"
+                          />
+                          <Field
+                            icon={Mail}
+                            label="Email address"
+                            name="email"
+                            value={member.email}
+                            onChange={(event) => updateMember(index, event)}
+                            placeholder="Email address"
+                            type="email"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {members.length < maxTeamParticipants - 1 && (
+                    <button
+                      type="button"
+                      onClick={addMember}
+                      className="mt-2.5 w-full rounded-md border border-dashed border-primary/40 px-4 py-2 text-[13px] font-semibold text-primary transition hover:bg-primary/5"
+                    >
+                      + Add Team Member
+                    </button>
+                  )}
+                </section>
+              </fieldset>
+
+              {isNiatRegistration && (
+                <section className="rounded-md border border-border bg-background p-3.5">
+                  <h2 className="mb-3 text-sm font-semibold text-foreground">Payment Summary</h2>
+                  <div className="space-y-2 text-[13px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">Registration fee</span>
+                      <span className="font-medium">
+                        ₹{NIAT_REGISTRATION_FEE_INR} / participant
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-muted-foreground">
+                        Total participants (including Team Lead)
+                      </span>
+                      <span className="font-medium">{participantCount}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 border-t border-border pt-2 text-sm font-semibold">
+                      <span>Total payable</span>
+                      <span>₹{niatRegistrationTotalInr}</span>
+                    </div>
+                  </div>
+                </section>
+              )}
 
               <FormError message={error} />
 
               <div className="space-y-2.5">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isCheckoutOpen}
                   className="h-10 w-full rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-95 disabled:cursor-wait disabled:opacity-70"
                 >
-                  {isSubmitting ? "Registering..." : "Register Team"}
+                  {isSubmitting ? (
+                    "Preparing registration..."
+                  ) : isCheckoutOpen ? (
+                    "Complete payment in Razorpay..."
+                  ) : pendingNiatRegistration ? (
+                    "Retry registration (no extra charge)"
+                  ) : isNiatRegistration ? (
+                    <>
+                      Pay ₹{niatRegistrationTotalInr} &amp; Register
+                      <ArrowRight className="ml-1 inline size-4" />
+                    </>
+                  ) : (
+                    "Register Team"
+                  )}
                 </button>
+                {isNiatRegistration && (
+                  <p className="flex items-center justify-center gap-1 text-[11.5px] text-muted-foreground">
+                    <Lock className="size-3.5" />
+                    Secured by Razorpay
+                  </p>
+                )}
 
                 <button
                   type="button"

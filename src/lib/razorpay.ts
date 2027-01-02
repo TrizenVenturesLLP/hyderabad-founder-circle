@@ -94,6 +94,7 @@ export async function openRazorpayCheckout(options: {
   image?: string;
   onSuccess: (response: RazorpaySuccessResponse) => void;
   onDismiss?: () => void;
+  onFailure?: () => void;
 }) {
   await loadRazorpayScript();
   if (!window.Razorpay) {
@@ -116,5 +117,6 @@ export async function openRazorpayCheckout(options: {
     handler: options.onSuccess,
   });
 
+  rzp.on("payment.failed", () => options.onFailure?.());
   rzp.open();
 }
